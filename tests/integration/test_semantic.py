@@ -15,7 +15,10 @@ def every_query():
                 yield Query(metrics=[metric], dimensions=[dimension])
 
 
-@pytest.mark.parametrize("query", list(every_query()), ids=lambda q: f"{q.metrics[0]}-{q.dimensions}")
+QUERIES = list(every_query())
+
+
+@pytest.mark.parametrize("query", QUERIES, ids=lambda q: f"{q.metrics[0]}-{q.dimensions}")
 def test_every_metric_runs_with_every_dimension(warehouse, query):
     c = compile_query(query)
     warehouse.execute(c.sql, c.params).fetchall()
