@@ -138,12 +138,16 @@ questions:
   semantic:
     metrics: [average_review_score]
     dimensions: [is_late]
-    filters: [{dimension: is_late, op: in, value: [true, false]}]
+    filters: [{dimension: order_status, op: "=", value: delivered}]
+  notes: >-
+    Delivered means status delivered, as everywhere else. Changed after the first run, where
+    the reference counted any order with a delivery date (6 more orders); both modes are scored
+    against the same reference.
   sql: |
     select o.order_delivered_customer_date::date > o.order_estimated_delivery_date::date,
            avg(r.review_score::int)
     from raw.order_reviews r join raw.orders o using (order_id)
-    where o.order_delivered_customer_date is not null
+    where o.order_status = 'delivered'
     group by 1
 
 - id: E011

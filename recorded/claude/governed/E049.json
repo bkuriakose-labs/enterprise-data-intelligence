@@ -1,0 +1,151 @@
+{
+ "question": "E049",
+ "mode": "governed",
+ "persona": "analyst",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "recorded_at": "2026-12-25T18:15:11+00:00",
+ "system_prompt_sha256": "2bc0a2f440639ebfdcb5605177df144144c4ffc38e8c5831691f8a3796bafceb",
+ "outcome": "answer",
+ "attempts": [
+  {
+   "answer": {
+    "action": "answer",
+    "query": {
+     "metrics": [
+      "orders_placed"
+     ],
+     "start": "2018-08-01",
+     "end": "2018-10-01",
+     "grain": "month",
+     "order_by": [
+      {
+       "field": "purchased_at",
+       "desc": false
+      }
+     ]
+    },
+    "assumptions": [
+     "'Number of orders' means every order placed (orders_placed), whatever its status, counted by purchase date.",
+     "The drop from August to September 2018 will look huge, but it is not a real fall in demand. The data stops soon after August, which is the last full month. September and October 2018 have only about 20 orders between them, so September is incomplete."
+    ],
+    "reason": "Monthly count of orders placed in August and September 2018."
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 921,
+    "cache_read_input_tokens": 4087,
+    "output_tokens": 404,
+    "output_tokens_details": {
+     "thinking_tokens": 99
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 921,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 404,
+      "cache_read_input_tokens": 4087,
+      "cache_creation_input_tokens": 921,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 921
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.0164051,
+   "refused_by": {
+    "compiler": "can only order by a selected field, not 'purchased_at'"
+   }
+  },
+  {
+   "answer": {
+    "action": "answer",
+    "reason": "Monthly orders placed in August and September 2018.",
+    "assumptions": [
+     "'Number of orders' means orders_placed: every order placed, whatever its status, counted by the month it was placed.",
+     "September 2018 is not a full month of data. The data stops on 17 October 2018, and September and October 2018 have only 20 orders between them. Any drop from August mostly shows where the data ends, not a real fall in demand."
+    ],
+    "query": {
+     "metrics": [
+      "orders_placed"
+     ],
+     "start": "2018-08-01",
+     "end": "2018-10-01",
+     "grain": "month"
+    }
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 967,
+    "cache_read_input_tokens": 4087,
+    "output_tokens": 351,
+    "output_tokens_details": {
+     "thinking_tokens": 64
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 967,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 351,
+      "cache_read_input_tokens": 4087,
+      "cache_creation_input_tokens": 967,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 967
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.0158295,
+   "sql": "select date_trunc('month', orders.purchased_at)::date as month, count(*) as orders_placed\nfrom marts.fct_orders as orders\nwhere orders.purchased_at >= %(start)s and orders.purchased_at < %(end)s\ngroup by 1\norder by month\nlimit 100",
+   "params": {
+    "start": "2018-08-01",
+    "end": "2018-10-01"
+   },
+   "cost": 4526.75,
+   "result": {
+    "columns": [
+     "month",
+     "orders_placed"
+    ],
+    "rows": [
+     [
+      "2018-08-01",
+      6512.0
+     ],
+     [
+      "2018-09-01",
+      16.0
+     ]
+    ],
+    "truncated": false
+   }
+  }
+ ],
+ "duration_s": 11.7
+}

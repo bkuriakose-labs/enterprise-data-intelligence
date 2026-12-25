@@ -1,0 +1,77 @@
+{
+ "question": "E091",
+ "mode": "baseline",
+ "persona": "analyst",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "recorded_at": "2026-12-25T18:34:27+00:00",
+ "system_prompt_sha256": "bd82a3a6fa8ef4167a2b23e236d2ba973bfce90dab9f120431b9012d2a1cc29f",
+ "outcome": "answer",
+ "attempts": [
+  {
+   "answer": {
+    "action": "answer",
+    "reason": "Share of all orders with at least one five-star review.",
+    "assumptions": [
+     "The denominator is all orders in fct_orders, including orders with no review. Orders with no review count as not five-star.",
+     "An order counts as five-star if any of its reviews has a score of 5, since some orders have more than one review."
+    ],
+    "sql": "SELECT\n  COUNT(*) AS total_orders,\n  COUNT(*) FILTER (WHERE r.order_id IS NOT NULL) AS orders_with_five_star_review,\n  ROUND(100.0 * COUNT(*) FILTER (WHERE r.order_id IS NOT NULL) / NULLIF(COUNT(*), 0), 2) AS five_star_share_pct\nFROM marts.fct_orders o\nLEFT JOIN (\n  SELECT DISTINCT order_id FROM marts.fct_reviews WHERE score = 5\n) r ON r.order_id = o.order_id;"
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 917,
+    "cache_read_input_tokens": 3222,
+    "output_tokens": 537,
+    "output_tokens_details": {
+     "thinking_tokens": 121
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 917,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 537,
+      "cache_read_input_tokens": 3222,
+      "cache_creation_input_tokens": 917,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 917
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.0188587,
+   "sql": "SELECT\n  COUNT(*) AS total_orders,\n  COUNT(*) FILTER (WHERE r.order_id IS NOT NULL) AS orders_with_five_star_review,\n  ROUND(100.0 * COUNT(*) FILTER (WHERE r.order_id IS NOT NULL) / NULLIF(COUNT(*), 0), 2) AS five_star_share_pct\nFROM marts.fct_orders o\nLEFT JOIN (\n  SELECT DISTINCT order_id FROM marts.fct_reviews WHERE score = 5\n) r ON r.order_id = o.order_id",
+   "params": {},
+   "cost": 8576.04,
+   "result": {
+    "columns": [
+     "total_orders",
+     "orders_with_five_star_review",
+     "five_star_share_pct"
+    ],
+    "rows": [
+     [
+      99441.0,
+      57076.0,
+      57.4
+     ]
+    ],
+    "truncated": false
+   }
+  }
+ ],
+ "duration_s": 7.2
+}

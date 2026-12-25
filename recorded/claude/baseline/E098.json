@@ -1,0 +1,183 @@
+{
+ "question": "E098",
+ "mode": "baseline",
+ "persona": "analyst",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "recorded_at": "2026-12-25T18:35:02+00:00",
+ "system_prompt_sha256": "bd82a3a6fa8ef4167a2b23e236d2ba973bfce90dab9f120431b9012d2a1cc29f",
+ "outcome": "answer",
+ "attempts": [
+  {
+   "answer": {
+    "action": "answer",
+    "reason": "The order items table has freight per item, seller state and order status, so this can be answered directly.",
+    "assumptions": [
+     "A 'delivered order' means an order item whose order_status is 'delivered'.",
+     "Freight per item is the average of the freight column across order item rows. Each row is one item.",
+     "Seller state comes from the seller_state column on fct_order_items."
+    ],
+    "sql": "SELECT seller_state,\n       COUNT(*) AS item_count,\n       ROUND(AVG(freight), 2) AS avg_freight_per_item\nFROM marts.fct_order_items\nWHERE order_status = 'delivered'\nGROUP BY seller_state\nORDER BY avg_freight_per_item DESC;"
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 927,
+    "cache_read_input_tokens": 3222,
+    "output_tokens": 332,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 927,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 332,
+      "cache_read_input_tokens": 3222,
+      "cache_creation_input_tokens": 927,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 927
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.0148412,
+   "sql": "SELECT seller_state,\n       COUNT(*) AS item_count,\n       ROUND(AVG(freight), 2) AS avg_freight_per_item\nFROM marts.fct_order_items\nWHERE order_status = 'delivered'\nGROUP BY seller_state\nORDER BY avg_freight_per_item DESC",
+   "params": {},
+   "cost": 5115.4,
+   "result": {
+    "columns": [
+     "seller_state",
+     "item_count",
+     "avg_freight_per_item"
+    ],
+    "rows": [
+     [
+      "RO",
+      14.0,
+      50.91
+     ],
+     [
+      "CE",
+      90.0,
+      46.74
+     ],
+     [
+      "PB",
+      37.0,
+      39.16
+     ],
+     [
+      "PI",
+      11.0,
+      37.14
+     ],
+     [
+      "ES",
+      364.0,
+      32.72
+     ],
+     [
+      "MT",
+      144.0,
+      32.05
+     ],
+     [
+      "SE",
+      10.0,
+      31.85
+     ],
+     [
+      "BA",
+      624.0,
+      30.8
+     ],
+     [
+      "MA",
+      402.0,
+      30.03
+     ],
+     [
+      "PE",
+      445.0,
+      27.69
+     ],
+     [
+      "AM",
+      3.0,
+      27.27
+     ],
+     [
+      "SC",
+      4000.0,
+      26.04
+     ],
+     [
+      "RS",
+      2169.0,
+      25.97
+     ],
+     [
+      "GO",
+      508.0,
+      24.18
+     ],
+     [
+      "MG",
+      8603.0,
+      24.01
+     ],
+     [
+      "MS",
+      50.0,
+      23.98
+     ],
+     [
+      "RN",
+      56.0,
+      23.29
+     ],
+     [
+      "PR",
+      8487.0,
+      22.63
+     ],
+     [
+      "DF",
+      883.0,
+      20.44
+     ],
+     [
+      "RJ",
+      4685.0,
+      19.49
+     ],
+     [
+      "PA",
+      8.0,
+      19.39
+     ],
+     [
+      "SP",
+      78604.0,
+      18.42
+     ]
+    ],
+    "truncated": false
+   }
+  }
+ ],
+ "duration_s": 5.4
+}

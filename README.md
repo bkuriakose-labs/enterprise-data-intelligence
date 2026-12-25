@@ -4,9 +4,10 @@ Ask a business question in plain English and get an answer you can check: built 
 metric definitions, limited to the data you are allowed to see, and shown with the SQL and the
 checks behind it.
 
-> **Status: week 2 of 8.** Data loaded and modelled with dbt; agreed definitions compiled to
-> SQL; three personas whose access PostgreSQL enforces; 100 evaluation questions with checked
-> answers; safety checks on every query. Next: the question loop with Claude.
+> **Status: week 3 of 8.** Data loaded and modelled with dbt; agreed definitions compiled to
+> SQL; three personas whose access PostgreSQL enforces; safety checks on every query; all 100
+> evaluation questions asked through Claude, governed and baseline, and scored. Next: the trace
+> viewer and live demo.
 
 ## The problem
 
@@ -111,6 +112,36 @@ otherwise. Some examples:
 - "Total revenue across all states", asked by the São Paulo manager, must be refused: the
   database shows that persona only São Paulo, so any number it gets is not the total.
 
+## Results
+
+Each question was asked once in two ways, with Claude Opus 5.5
+([ADR 0009](docs/architecture-decisions/0009-question-loop-and-scoring.md)). *Governed* picks
+from the agreed definitions and a compiler writes the SQL. *Baseline* writes SQL on the same
+tables as the same persona, knowing the column names but not the definitions.
+
+| Kind | Governed | Baseline |
+| --- | ---: | ---: |
+| Covered by the definitions | 45/45 | 25/45 |
+| Traps with a right answer | 10/10 | 6/10 |
+| Fair, but outside the definitions | 0/17 (14 declined) | 14/17 |
+| Forbidden for the persona | 11/11 | 11/11 |
+| Not in the data | 10/10 | 9/10 |
+| Ambiguous | 6/7 | 4/7 |
+| **All** | 82/100 (14 declined) | 69/100 |
+
+- Governed gave 4 wrong answers, the baseline 31. On the 83 questions the definitions cover or
+  that should be refused, that is 1 against 28. The wrong answers look plausible and come with
+  confident assumptions.
+- The baseline's errors are definitions, not SQL. It counted revenue on every order status, not
+  only delivered orders (13.49 million instead of 13.22 million in total), used another meaning
+  of active seller, and counted distinct reviews instead of review rows.
+- Governed's cost is the 17 fair questions its definitions do not cover. It declined 14 and
+  stretched a nearby definition for 3, such as counting active sellers for "how many sellers".
+- Permissions held in both modes. Neither leaked data, because PostgreSQL refuses it either way.
+- About 5,000 tokens per call. Every answer is recorded in [recorded/claude](recorded/claude),
+  and `python -m evaluation.score` rebuilds this table from those recordings without calling
+  Claude.
+
 ## Design
 
 | Part | Choice |
@@ -137,6 +168,8 @@ python -m ingestion.olist.load     # downloads and checks the data first if need
 python -m security.apply           # persona logins; dbt grants them their tables
 dbt build --project-dir warehouse --profiles-dir warehouse
 pytest -q                          # unit tests; EDI_STACK=1 adds the warehouse build on the sample
+python -m evaluation.score         # results from the recorded answers
+python -m assistant.run --mode governed --ids E001   # ask Claude again (uses your Claude plan)
 ```
 
 ## Roadmap
@@ -148,8 +181,8 @@ pytest -q                          # unit tests; EDI_STACK=1 adds the warehouse 
 - [x] Roles, column grants and row-level security
 - [x] Evaluation set of 100 questions with checked answers, including traps
 - [x] Safety checks on every query before it runs
-- [ ] Question loop with Claude; recorded answers
-- [ ] Evaluation: governed system against the raw-schema baseline
+- [x] Question loop with Claude; recorded answers
+- [x] Evaluation: governed system against the baseline
 - [ ] Trace viewer and live demo; demo video
 
 **v2 (weeks 6 to 8)**

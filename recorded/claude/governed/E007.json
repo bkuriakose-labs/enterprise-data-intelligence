@@ -1,0 +1,192 @@
+{
+ "question": "E007",
+ "mode": "governed",
+ "persona": "analyst",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "recorded_at": "2026-12-25T18:02:53+00:00",
+ "system_prompt_sha256": "2bc0a2f440639ebfdcb5605177df144144c4ffc38e8c5831691f8a3796bafceb",
+ "outcome": "answer",
+ "attempts": [
+  {
+   "answer": {
+    "action": "answer",
+    "reason": "Late delivery rate by customer state, over all orders on record.",
+    "assumptions": [
+     "Covers every order in the data, from September 2016 to October 2018.",
+     "The rate counts only delivered orders that have a delivery date. An order is late if it arrived on a later day than its estimate."
+    ],
+    "query": {
+     "metrics": [
+      "late_delivery_rate"
+     ],
+     "dimensions": [
+      "customer_state"
+     ],
+     "order_by": [
+      {
+       "field": "late_delivery_rate",
+       "desc": true
+      }
+     ]
+    }
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 920,
+    "cache_read_input_tokens": 4087,
+    "output_tokens": 258,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 920,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 258,
+      "cache_read_input_tokens": 4087,
+      "cache_creation_input_tokens": 920,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 920
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.013477000000000001,
+   "sql": "select orders.customer_state as customer_state, avg(case when orders.is_late then 1.0 else 0.0 end) filter (where orders.is_delivered) as late_delivery_rate\nfrom marts.fct_orders as orders\ngroup by 1\norder by late_delivery_rate desc nulls last, customer_state\nlimit 100",
+   "params": {},
+   "cost": 4116.66,
+   "result": {
+    "columns": [
+     "customer_state",
+     "late_delivery_rate"
+    ],
+    "rows": [
+     [
+      "AL",
+      0.2141057934508816
+     ],
+     [
+      "MA",
+      0.17433751743375175
+     ],
+     [
+      "SE",
+      0.15223880597014924
+     ],
+     [
+      "PI",
+      0.13865546218487396
+     ],
+     [
+      "CE",
+      0.1376075058639562
+     ],
+     [
+      "RR",
+      0.12195121951219512
+     ],
+     [
+      "BA",
+      0.12162162162162163
+     ],
+     [
+      "RJ",
+      0.12105263157894737
+     ],
+     [
+      "PA",
+      0.11205073995771671
+     ],
+     [
+      "ES",
+      0.10726817042606517
+     ],
+     [
+      "PB",
+      0.10444874274661509
+     ],
+     [
+      "TO",
+      0.09854014598540146
+     ],
+     [
+      "MS",
+      0.09700427960057062
+     ],
+     [
+      "PE",
+      0.096045197740113
+     ],
+     [
+      "RN",
+      0.09282700421940929
+     ],
+     [
+      "SC",
+      0.08206429780033841
+     ],
+     [
+      "GO",
+      0.06540623403168115
+     ],
+     [
+      "RS",
+      0.06081586826347305
+     ],
+     [
+      "MT",
+      0.05981941309255079
+     ],
+     [
+      "DF",
+      0.05673076923076923
+     ],
+     [
+      "MG",
+      0.04571076272679232
+     ],
+     [
+      "SP",
+      0.044944930113103174
+     ],
+     [
+      "PR",
+      0.04042250660166565
+     ],
+     [
+      "AC",
+      0.0375
+     ],
+     [
+      "AP",
+      0.029850746268656716
+     ],
+     [
+      "RO",
+      0.02880658436213992
+     ],
+     [
+      "AM",
+      0.027586206896551724
+     ]
+    ],
+    "truncated": false
+   }
+  }
+ ],
+ "duration_s": 6.0
+}

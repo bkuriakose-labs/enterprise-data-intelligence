@@ -1,0 +1,185 @@
+{
+ "question": "E032",
+ "mode": "governed",
+ "persona": "finance",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "recorded_at": "2026-12-25T18:13:45+00:00",
+ "system_prompt_sha256": "a92d0d570cf7ebbd019eb3492dad61c810120b9168ec7a8409c661eb22ebb349",
+ "outcome": "answer",
+ "attempts": [
+  {
+   "answer": {
+    "action": "answer",
+    "reason": "Payments received on delivered orders, by month, for 2018.",
+    "assumptions": [
+     "Months are based on when the order was placed (purchased_at), not when it was paid or delivered.",
+     "September and October 2018 have very few orders (about 20 between them), so August 2018 is the last full month."
+    ],
+    "query": {
+     "metrics": [
+      "payments_received"
+     ],
+     "start": "2018-01-01",
+     "end": "2019-01-01",
+     "grain": "month",
+     "order_by": [
+      {
+       "field": "purchased_at",
+       "desc": false
+      }
+     ]
+    }
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 924,
+    "cache_read_input_tokens": 4076,
+    "output_tokens": 263,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 924,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 263,
+      "cache_read_input_tokens": 4076,
+      "cache_creation_input_tokens": 924,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 924
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.0136092,
+   "refused_by": {
+    "compiler": "can only order by a selected field, not 'purchased_at'"
+   }
+  },
+  {
+   "answer": {
+    "action": "answer",
+    "reason": "Payments received on delivered orders, by month, for orders placed in 2018.",
+    "assumptions": [
+     "Each order is placed in the month it was purchased (purchased_at), not the month it was paid or delivered.",
+     "payments_received covers delivered orders only, so no status filter is needed. It includes freight, instalment interest and vouchers.",
+     "Months come back in date order, so no sort is set.",
+     "August 2018 is the last full month. September and October 2018 have only about 20 orders between them, so their totals will be very small."
+    ],
+    "query": {
+     "metrics": [
+      "payments_received"
+     ],
+     "start": "2018-01-01",
+     "end": "2019-01-01",
+     "grain": "month"
+    }
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 970,
+    "cache_read_input_tokens": 4076,
+    "output_tokens": 364,
+    "output_tokens_details": {
+     "thinking_tokens": 46
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 970,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 364,
+      "cache_read_input_tokens": 4076,
+      "cache_creation_input_tokens": 970,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 970
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.0159996,
+   "sql": "select date_trunc('month', orders.purchased_at)::date as month, sum(orders.payments_value) filter (where orders.status = 'delivered') as payments_received\nfrom marts.fct_orders as orders\nwhere orders.purchased_at >= %(start)s and orders.purchased_at < %(end)s\ngroup by 1\norder by month\nlimit 100",
+   "params": {
+    "start": "2018-01-01",
+    "end": "2019-01-01"
+   },
+   "cost": 7042.48,
+   "result": {
+    "columns": [
+     "month",
+     "payments_received"
+    ],
+    "rows": [
+     [
+      "2018-01-01",
+      1078606.86
+     ],
+     [
+      "2018-02-01",
+      966510.88
+     ],
+     [
+      "2018-03-01",
+      1120678.0
+     ],
+     [
+      "2018-04-01",
+      1132933.95
+     ],
+     [
+      "2018-05-01",
+      1128836.69
+     ],
+     [
+      "2018-06-01",
+      1012090.68
+     ],
+     [
+      "2018-07-01",
+      1027903.86
+     ],
+     [
+      "2018-08-01",
+      985414.28
+     ],
+     [
+      "2018-09-01",
+      null
+     ],
+     [
+      "2018-10-01",
+      null
+     ]
+    ],
+    "truncated": false
+   }
+  }
+ ],
+ "duration_s": 10.3
+}

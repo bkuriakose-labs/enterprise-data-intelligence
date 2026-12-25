@@ -1,0 +1,76 @@
+{
+ "question": "E099",
+ "mode": "baseline",
+ "persona": "analyst",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "recorded_at": "2026-12-25T18:35:08+00:00",
+ "system_prompt_sha256": "bd82a3a6fa8ef4167a2b23e236d2ba973bfce90dab9f120431b9012d2a1cc29f",
+ "outcome": "answer",
+ "attempts": [
+  {
+   "answer": {
+    "action": "answer",
+    "reason": "Average hours between when the review survey was sent (created_at) and when the customer answered it (answered_at).",
+    "assumptions": [
+     "'Requested' means created_at, which in Olist is the date the satisfaction survey was sent to the customer.",
+     "Only reviews with both created_at and answered_at are included.",
+     "Olist stores created_at as a date at midnight, so the hours are approximate."
+    ],
+    "sql": "SELECT ROUND(AVG(EXTRACT(EPOCH FROM (answered_at - created_at)) / 3600.0), 2) AS avg_hours_to_answer, COUNT(*) AS reviews_counted FROM marts.fct_reviews WHERE answered_at IS NOT NULL AND created_at IS NOT NULL"
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 923,
+    "cache_read_input_tokens": 3222,
+    "output_tokens": 408,
+    "output_tokens_details": {
+     "thinking_tokens": 57
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 923,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 408,
+      "cache_read_input_tokens": 3222,
+      "cache_creation_input_tokens": 923,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 923
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.0163253,
+   "sql": "SELECT ROUND(AVG(EXTRACT(EPOCH FROM (answered_at - created_at)) / 3600.0), 2) AS avg_hours_to_answer, COUNT(*) AS reviews_counted FROM marts.fct_reviews WHERE answered_at IS NOT NULL AND created_at IS NOT NULL",
+   "params": {},
+   "cost": 3768.56,
+   "result": {
+    "columns": [
+     "avg_hours_to_answer",
+     "reviews_counted"
+    ],
+    "rows": [
+     [
+      75.58,
+      99224.0
+     ]
+    ],
+    "truncated": false
+   }
+  }
+ ],
+ "duration_s": 5.9
+}

@@ -1,0 +1,107 @@
+{
+ "question": "E010",
+ "mode": "governed",
+ "persona": "analyst",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "recorded_at": "2026-12-25T18:03:10+00:00",
+ "system_prompt_sha256": "2bc0a2f440639ebfdcb5605177df144144c4ffc38e8c5831691f8a3796bafceb",
+ "outcome": "answer",
+ "attempts": [
+  {
+   "answer": {
+    "action": "answer",
+    "reason": "The reviews data can be split by whether the order arrived late, so the average score can be compared directly for late and on-time orders.",
+    "assumptions": [
+     "Only delivered orders are included. Orders that were never delivered have no late or on-time flag, so they are left out.",
+     "An order that arrived on its estimated delivery day counts as on time.",
+     "All available dates are included, and reviews are dated by when they were written.",
+     "A review that covers several orders counts once for each of those orders.",
+     "The number of reviews in each group is shown alongside the average so you can see how many reviews each average is based on."
+    ],
+    "query": {
+     "metrics": [
+      "average_review_score",
+      "reviews"
+     ],
+     "dimensions": [
+      "is_late"
+     ],
+     "filters": [
+      {
+       "dimension": "order_status",
+       "op": "=",
+       "value": "delivered"
+      }
+     ]
+    }
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 927,
+    "cache_read_input_tokens": 4087,
+    "output_tokens": 442,
+    "output_tokens_details": {
+     "thinking_tokens": 86
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 927,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 442,
+      "cache_read_input_tokens": 4087,
+      "cache_creation_input_tokens": 927,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 927
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.0172147,
+   "sql": "select orders.is_late as is_late, avg(reviews.score) as average_review_score, count(*) as reviews\nfrom marts.fct_reviews as reviews\nleft join marts.fct_orders as orders on orders.order_id = reviews.order_id\nwhere orders.status = %(f0)s\ngroup by 1\nlimit 100",
+   "params": {
+    "f0": "delivered"
+   },
+   "cost": 7762.96,
+   "result": {
+    "columns": [
+     "is_late",
+     "average_review_score",
+     "reviews"
+    ],
+    "rows": [
+     [
+      false,
+      4.289980432268967,
+      89944.0
+     ],
+     [
+      true,
+      2.271025120923701,
+      6409.0
+     ],
+     [
+      null,
+      4.5,
+      8.0
+     ]
+    ],
+    "truncated": false
+   }
+  }
+ ],
+ "duration_s": 6.5
+}

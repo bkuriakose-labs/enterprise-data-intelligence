@@ -1,0 +1,105 @@
+{
+ "question": "E024",
+ "mode": "governed",
+ "persona": "analyst",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "recorded_at": "2026-12-25T18:04:22+00:00",
+ "system_prompt_sha256": "2bc0a2f440639ebfdcb5605177df144144c4ffc38e8c5831691f8a3796bafceb",
+ "outcome": "answer",
+ "attempts": [
+  {
+   "answer": {
+    "action": "answer",
+    "reason": "Average delivery days by customer state, top five.",
+    "assumptions": [
+     "Waiting time means days from placing the order to delivery, for delivered orders with a delivery date.",
+     "Covers all available data (Sep 2016 to Oct 2018)."
+    ],
+    "query": {
+     "metrics": [
+      "average_delivery_days"
+     ],
+     "dimensions": [
+      "customer_state"
+     ],
+     "order_by": [
+      {
+       "field": "average_delivery_days",
+       "desc": true
+      }
+     ],
+     "limit": 5
+    }
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 922,
+    "cache_read_input_tokens": 4087,
+    "output_tokens": 247,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 922,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 247,
+      "cache_read_input_tokens": 4087,
+      "cache_creation_input_tokens": 922,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 922
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.013322700000000002,
+   "sql": "select orders.customer_state as customer_state, avg(orders.delivery_days) filter (where orders.is_delivered) as average_delivery_days\nfrom marts.fct_orders as orders\ngroup by 1\norder by average_delivery_days desc nulls last, customer_state\nlimit 5",
+   "params": {},
+   "cost": 4116.41,
+   "result": {
+    "columns": [
+     "customer_state",
+     "average_delivery_days"
+    ],
+    "rows": [
+     [
+      "RR",
+      29.387546014001806
+     ],
+     [
+      "AP",
+      27.185067716970703
+     ],
+     [
+      "AM",
+      26.42599090038314
+     ],
+     [
+      "AL",
+      24.543855361974064
+     ],
+     [
+      "PA",
+      23.77291691136168
+     ]
+    ],
+    "truncated": false
+   }
+  }
+ ],
+ "duration_s": 4.3
+}

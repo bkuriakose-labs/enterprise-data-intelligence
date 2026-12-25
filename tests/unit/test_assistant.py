@@ -63,5 +63,22 @@ def test_scores() -> None:
     assert score(covered, record("governed", "failed"), expected) == "failed"
     assert score(refuse, record("baseline", "refuse"), expected) == "correct"
     assert score(refuse, record("baseline", "answer", [[1]]), expected) == "answered_wrongly"
+    assert score(refuse, record("baseline", "clarify"), expected) == "correct"
     assert score(outside, record("governed", "refuse"), expected) == "declined"
     assert score(outside, record("baseline", "refuse"), expected) == "refused_wrongly"
+
+
+def test_rounded_and_percentage_answers_match() -> None:
+    assert matches([[4.09]], [[4.08642062404257]], False, ["avg_review_score"])
+    assert matches([[6.77]], [[0.06773090079817559]], False, ["late_share_pct"])
+    assert not matches([[6.77]], [[0.06773090079817559]], False, ["late_share"])
+    assert matches([[62.4]], [[0.62402496099844]], False, ["negative_share_pct"])
+    assert not matches([[4.1]], [[4.08642062404257]], False, ["avg"])  # one decimal is too coarse
+    assert matches([[2017.0, 5.0]], [["2017-01-01", 5.0]], False, ["year", "n"])
+    assert not matches([[945456.29]], [[924645.0]], False, ["revenue"])
+
+
+def test_rows_with_nothing_to_report_may_be_left_out() -> None:
+    want = [["2018-08-01", 0.0619], ["2018-09-01", None]]
+    assert matches([["2018-08-01", 0.0619]], want, True, ["month", "rate"])
+    assert not matches([["2018-08-01", 0.0619]], [["2018-08-01", 0.0619], ["x", 1.0]], True)

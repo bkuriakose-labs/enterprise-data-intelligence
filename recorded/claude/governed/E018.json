@@ -1,0 +1,116 @@
+{
+ "question": "E018",
+ "mode": "governed",
+ "persona": "analyst",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "recorded_at": "2026-12-25T18:03:48+00:00",
+ "system_prompt_sha256": "2bc0a2f440639ebfdcb5605177df144144c4ffc38e8c5831691f8a3796bafceb",
+ "outcome": "answer",
+ "attempts": [
+  {
+   "answer": {
+    "action": "answer",
+    "reason": "Count of orders placed, grouped by order status, over all available data.",
+    "assumptions": [
+     "Counts every order placed (orders_placed) over the full data period, September 2016 to October 2018.",
+     "Each order is counted under its current status."
+    ],
+    "query": {
+     "metrics": [
+      "orders_placed"
+     ],
+     "dimensions": [
+      "order_status"
+     ],
+     "order_by": [
+      {
+       "field": "orders_placed",
+       "desc": true
+      }
+     ]
+    }
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 915,
+    "cache_read_input_tokens": 4087,
+    "output_tokens": 232,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 915,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 232,
+      "cache_read_input_tokens": 4087,
+      "cache_creation_input_tokens": 915,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 915
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.012914,
+   "sql": "select orders.status as order_status, count(*) as orders_placed\nfrom marts.fct_orders as orders\ngroup by 1\norder by orders_placed desc nulls last, order_status\nlimit 100",
+   "params": {},
+   "cost": 4115.84,
+   "result": {
+    "columns": [
+     "order_status",
+     "orders_placed"
+    ],
+    "rows": [
+     [
+      "delivered",
+      96478.0
+     ],
+     [
+      "shipped",
+      1107.0
+     ],
+     [
+      "canceled",
+      625.0
+     ],
+     [
+      "unavailable",
+      609.0
+     ],
+     [
+      "invoiced",
+      314.0
+     ],
+     [
+      "processing",
+      301.0
+     ],
+     [
+      "created",
+      5.0
+     ],
+     [
+      "approved",
+      2.0
+     ]
+    ],
+    "truncated": false
+   }
+  }
+ ],
+ "duration_s": 4.8
+}

@@ -1,0 +1,82 @@
+{
+ "question": "E055",
+ "mode": "governed",
+ "persona": "analyst",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "recorded_at": "2026-12-25T18:15:51+00:00",
+ "system_prompt_sha256": "2bc0a2f440639ebfdcb5605177df144144c4ffc38e8c5831691f8a3796bafceb",
+ "outcome": "answer",
+ "attempts": [
+  {
+   "answer": {
+    "action": "answer",
+    "reason": "Revenue for orders placed on 24 November 2017.",
+    "assumptions": [
+     "Revenue means item prices on delivered orders, not counting freight.",
+     "The date is the day the order was placed (24 November 2017), not the delivery date."
+    ],
+    "query": {
+     "metrics": [
+      "revenue"
+     ],
+     "start": "2017-11-24",
+     "end": "2017-11-25"
+    }
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 925,
+    "cache_read_input_tokens": 4087,
+    "output_tokens": 220,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 925,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 220,
+      "cache_read_input_tokens": 4087,
+      "cache_creation_input_tokens": 925,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 925
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.012758000000000002,
+   "sql": "select sum(items.price) filter (where items.order_status = 'delivered') as revenue\nfrom marts.fct_order_items as items\nwhere items.purchased_at >= %(start)s and items.purchased_at < %(end)s\nlimit 100",
+   "params": {
+    "start": "2017-11-24",
+    "end": "2017-11-25"
+   },
+   "cost": 4569.77,
+   "result": {
+    "columns": [
+     "revenue"
+    ],
+    "rows": [
+     [
+      149916.58
+     ]
+    ],
+    "truncated": false
+   }
+  }
+ ],
+ "duration_s": 5.1
+}

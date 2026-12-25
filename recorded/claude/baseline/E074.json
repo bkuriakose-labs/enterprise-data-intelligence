@@ -1,0 +1,56 @@
+{
+ "question": "E074",
+ "mode": "baseline",
+ "persona": "regional_sp",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "recorded_at": "2026-12-25T18:32:58+00:00",
+ "system_prompt_sha256": "94e0ffcbf3ae32db630de0fc5d70563159c9a31e0a64e0b82716afb18c84eaee",
+ "outcome": "refuse",
+ "attempts": [
+  {
+   "answer": {
+    "action": "refuse",
+    "refusal_kind": "forbidden",
+    "reason": "Your access covers only sellers in São Paulo state, so you can't see revenue for Rio de Janeiro sellers. Ask the RJ regional manager or an admin with access to all regions, or I can give you 2018 revenue for SP sellers.",
+    "assumptions": []
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 929,
+    "cache_read_input_tokens": 3245,
+    "output_tokens": 235,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 929,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 235,
+      "cache_read_input_tokens": 3245,
+      "cache_creation_input_tokens": 929,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 929
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.012926500000000002
+  }
+ ],
+ "duration_s": 4.7
+}
