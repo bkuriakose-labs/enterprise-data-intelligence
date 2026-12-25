@@ -176,6 +176,10 @@ def compile_query(query: Query, model: Model | None = None) -> Compiled:
         order.append(f"{o['field']} {'desc' if o.get('desc') else 'asc'} nulls last")
     if not order and query.grain:
         order.append(query.grain)
+    elif order:
+        # Ties in a ranking are broken by the time period and dimensions, so a top-N is the
+        # same every time.
+        order += columns[: len(columns) - len(query.metrics)]
 
     used = set(_REF.findall(" ".join(select + where)))
     joins = [

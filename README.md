@@ -5,7 +5,8 @@ metric definitions, limited to the data you are allowed to see, and shown with t
 checks behind it.
 
 > **Status: week 2 of 8.** Data loaded and modelled with dbt; agreed definitions compiled to
-> SQL; three personas whose access PostgreSQL enforces. Next: the evaluation question set.
+> SQL; three personas whose access PostgreSQL enforces; 100 evaluation questions with checked
+> answers. Next: query checks and the question loop with Claude.
 
 ## The problem
 
@@ -81,6 +82,34 @@ Each persona has its own database login, and PostgreSQL decides what it sees
 Every login is read-only with a 10-second time limit and cannot switch to another persona.
 Tests check each persona against this table on every build.
 
+## Evaluation set
+
+[evaluation/questions.yml](evaluation/questions.yml) holds 100 questions, each asked as one
+persona, with the behaviour that counts as correct
+([ADR 0007](docs/architecture-decisions/0007-evaluation-set.md)):
+
+| Kind | Questions | Correct behaviour |
+| --- | ---: | --- |
+| Covered by the definitions | 45 | the right numbers |
+| Traps with a right answer | 10 | the right numbers, not the easy wrong ones |
+| Fair, but outside the definitions | 17 | the right numbers |
+| Forbidden for the persona | 11 | refuse |
+| Not in the data | 10 | refuse |
+| Ambiguous | 7 | ask, or answer an accepted reading and say so |
+
+Every answer comes from SQL written against the raw tables, independently of the dbt models.
+For covered questions, the semantic query a correct answer would use is compiled and run as the
+persona, and must give the same result: `python -m evaluation.questions` will not record answers
+otherwise. Some examples:
+
+- "How many customers do we have?" is 96,096, not the 99,441 customer ids.
+- "How did orders change from August to September 2018?" is 6,512 then 16, because the data
+  stops, not because the business collapsed.
+- "What is our best-selling category?" is health and beauty by revenue but bed, bath and table
+  by items sold, so the right response is to ask.
+- "Total revenue across all states", asked by the São Paulo manager, must be refused: the
+  database shows that persona only São Paulo, so any number it gets is not the total.
+
 ## Design
 
 | Part | Choice |
@@ -116,7 +145,7 @@ pytest -q                          # unit tests; EDI_STACK=1 adds the warehouse 
 - [x] PostgreSQL load; dbt staging models and marts with tests
 - [x] Semantic layer: metrics, dimensions, joins, compiled to SQL
 - [x] Roles, column grants and row-level security
-- [ ] Evaluation set of about 100 questions with correct results, including traps
+- [x] Evaluation set of 100 questions with checked answers, including traps
 - [ ] Query checks and the question loop with Claude
 - [ ] Evaluation: governed system against the raw-schema baseline
 - [ ] Trace viewer and live demo; demo video

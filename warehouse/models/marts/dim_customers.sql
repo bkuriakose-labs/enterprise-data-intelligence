@@ -1,3 +1,5 @@
+{{ config(indexes=[{'columns': ['customer_key'], 'unique': True}]) }}
+
 {{ config(post_hook="{{ grant_columns_except(['edi_analyst', 'edi_finance'], ['zip_prefix', 'city']) }}") }}
 
 -- One row per person (customer_unique_id), not per order. Location is the one on their most

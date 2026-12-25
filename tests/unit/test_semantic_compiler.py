@@ -90,3 +90,15 @@ def test_every_definition_refers_only_to_its_own_tables_and_is_described():
                 text = d["expr"] + " " + d.get("filter", "")
                 for ref in re.findall(r"\b([a-z_]+)\.[a-z_]+\b", text):
                     assert ref in names, f"{fact.name}.{name} refers to {ref}"
+
+
+def test_rankings_break_ties_by_their_dimensions():
+    c = compile_query(
+        Query(
+            metrics=["revenue"],
+            dimensions=["product_category"],
+            order_by=[{"field": "revenue", "desc": True}],
+            limit=5,
+        )
+    )
+    assert "order by revenue desc nulls last, product_category" in c.sql

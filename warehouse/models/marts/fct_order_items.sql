@@ -1,3 +1,5 @@
+{{ config(indexes=[{'columns': ['order_id']}, {'columns': ['product_id']}, {'columns': ['seller_id']}]) }}
+
 {{ config(post_hook="{{ seller_region_policy(['edi_regional_sp'], ['edi_analyst', 'edi_finance']) }}") }}
 
 select

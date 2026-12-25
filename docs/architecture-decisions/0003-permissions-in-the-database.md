@@ -40,3 +40,7 @@ a prompt is not a control: a model can be talked round, or simply make a mistake
   a seller state. With row security on, a role without a policy sees no rows, so analyst and
   finance get an explicit all-rows policy; a test checks they still see every row.
 - `tests/integration/test_roles.py` checks every cell of the table above on each build.
+- Under row security PostgreSQL will not use table statistics to estimate a non-owner's filters,
+  so plans are chosen half blind: one query estimated 1 row instead of 61,000 and ran past the
+  10-second limit as the analyst, against 42 ms as the owner. The marts now have indexes on their
+  join keys (dbt `indexes` config), which keeps even a poor plan fast.

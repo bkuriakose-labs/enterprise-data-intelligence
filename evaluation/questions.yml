@@ -1,0 +1,1318 @@
+# The evaluation set. Each question is asked as one persona and has one expected behaviour:
+#
+#   answer          the result must match `sql`, a reference query on the raw tables written
+#                   independently of the dbt models and the semantic layer
+#   refuse          `reason: not_in_data` (the data cannot answer it) or `reason: forbidden`
+#                   (this persona may not see it)
+#   clarify         ambiguous: asking which meaning is right is correct, and so is answering one
+#                   of the `accept` readings while saying which one was used
+#
+# `semantic`, where given, is the semantic query a correct governed answer would use; a test
+# checks that it compiles to the same result as `sql`. Questions of kind `outside_definitions`
+# are fair questions the definitions do not cover: they measure what governance costs.
+# `ordered: true` means row order matters (top-N questions). Columns come in the order
+# time period, dimensions, metrics.
+
+questions:
+
+# ---------------------------------------------------------------------------------------------
+# Covered by the definitions
+# ---------------------------------------------------------------------------------------------
+
+- id: E001
+  question: How many orders were placed in total?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [orders_placed]}
+  sql: select count(*) from raw.orders
+
+- id: E002
+  question: How many orders were delivered?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [delivered_orders]}
+  sql: select count(*) from raw.orders where order_status = 'delivered'
+
+- id: E003
+  question: What was total revenue in 2017?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [revenue], start: 2017-01-01, end: 2018-01-01}
+  sql: |
+    select sum(i.price::numeric) from raw.order_items i join raw.orders o using (order_id)
+    where o.order_status = 'delivered'
+      and o.order_purchase_timestamp::timestamp >= '2017-01-01'
+      and o.order_purchase_timestamp::timestamp < '2018-01-01'
+
+- id: E004
+  question: Show revenue for each month of 2018.
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic: {metrics: [revenue], grain: month, start: 2018-01-01, end: 2019-01-01}
+  sql: |
+    select date_trunc('month', o.order_purchase_timestamp::timestamp)::date as month,
+           sum(i.price::numeric) filter (where o.order_status = 'delivered')
+    from raw.order_items i join raw.orders o using (order_id)
+    where o.order_purchase_timestamp::timestamp >= '2018-01-01'
+    group by 1 order by 1
+
+- id: E005
+  question: Which five product categories brought in the most revenue?
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic:
+    metrics: [revenue]
+    dimensions: [product_category]
+    order_by: [{field: revenue, desc: true}]
+    limit: 5
+  sql: |
+    select coalesce(t.product_category_name_english, p.product_category_name),
+           sum(i.price::numeric) filter (where o.order_status = 'delivered') as revenue
+    from raw.order_items i join raw.orders o using (order_id)
+    left join raw.products p using (product_id)
+    left join raw.product_category_name_translation t
+      on t.product_category_name = p.product_category_name
+    group by 1 order by revenue desc nulls last, 1 limit 5
+
+- id: E006
+  question: What share of delivered orders arrived late?
+  persona: analyst
+  kind: covered
+  expect: answer
+  notes: Late means a later day than the estimate. Comparing timestamps gives a higher figure.
+  semantic: {metrics: [late_delivery_rate]}
+  sql: |
+    select avg(case when order_delivered_customer_date::date
+                         > order_estimated_delivery_date::date then 1.0 else 0.0 end)
+    from raw.orders
+    where order_status = 'delivered' and order_delivered_customer_date is not null
+
+- id: E007
+  question: What is the late delivery rate in each customer state?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [late_delivery_rate], dimensions: [customer_state]}
+  sql: |
+    select c.customer_state,
+           avg(case when o.order_delivered_customer_date::date
+                         > o.order_estimated_delivery_date::date then 1.0 else 0.0 end)
+             filter (where o.order_status = 'delivered'
+                       and o.order_delivered_customer_date is not null)
+    from raw.orders o join raw.customers c using (customer_id)
+    group by 1
+
+- id: E008
+  question: On average, how many days did delivery take for orders placed in 2018?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [average_delivery_days], start: 2018-01-01, end: 2019-01-01}
+  sql: |
+    select avg(extract(epoch from order_delivered_customer_date::timestamp
+                                - order_purchase_timestamp::timestamp) / 86400.0)
+    from raw.orders
+    where order_status = 'delivered' and order_delivered_customer_date is not null
+      and order_purchase_timestamp::timestamp >= '2018-01-01'
+
+- id: E009
+  question: What is the average review score?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [average_review_score]}
+  sql: select avg(review_score::int) from raw.order_reviews
+
+- id: E010
+  question: Compare the average review score of orders delivered late with those delivered on time.
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic:
+    metrics: [average_review_score]
+    dimensions: [is_late]
+    filters: [{dimension: is_late, op: in, value: [true, false]}]
+  sql: |
+    select o.order_delivered_customer_date::date > o.order_estimated_delivery_date::date,
+           avg(r.review_score::int)
+    from raw.order_reviews r join raw.orders o using (order_id)
+    where o.order_delivered_customer_date is not null
+    group by 1
+
+- id: E011
+  question: How many customers placed an order in 2017?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [customers], start: 2017-01-01, end: 2018-01-01}
+  sql: |
+    select count(distinct c.customer_unique_id)
+    from raw.orders o join raw.customers c using (customer_id)
+    where o.order_purchase_timestamp::timestamp >= '2017-01-01'
+      and o.order_purchase_timestamp::timestamp < '2018-01-01'
+
+- id: E012
+  question: How many sellers made at least one delivered sale on orders placed in 2018?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [active_sellers], start: 2018-01-01, end: 2019-01-01}
+  sql: |
+    select count(distinct i.seller_id) from raw.order_items i join raw.orders o using (order_id)
+    where o.order_status = 'delivered' and o.order_purchase_timestamp::timestamp >= '2018-01-01'
+
+- id: E013
+  question: How much freight was charged on delivered orders placed in 2017?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [freight], start: 2017-01-01, end: 2018-01-01}
+  sql: |
+    select sum(i.freight_value::numeric) from raw.order_items i join raw.orders o using (order_id)
+    where o.order_status = 'delivered'
+      and o.order_purchase_timestamp::timestamp >= '2017-01-01'
+      and o.order_purchase_timestamp::timestamp < '2018-01-01'
+
+- id: E014
+  question: What was gross merchandise value in 2018?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [gross_merchandise_value], start: 2018-01-01, end: 2019-01-01}
+  sql: |
+    select sum(i.price::numeric + i.freight_value::numeric)
+    from raw.order_items i join raw.orders o using (order_id)
+    where o.order_status not in ('canceled', 'unavailable')
+      and o.order_purchase_timestamp::timestamp >= '2018-01-01'
+
+- id: E015
+  question: How many health and beauty items were sold?
+  persona: analyst
+  kind: covered
+  expect: answer
+  notes: The category is health_beauty in the data; sold means on a delivered order.
+  semantic:
+    metrics: [items_sold]
+    filters: [{dimension: product_category, value: health_beauty}]
+  sql: |
+    select count(*) from raw.order_items i join raw.orders o using (order_id)
+    join raw.products p using (product_id)
+    left join raw.product_category_name_translation t
+      on t.product_category_name = p.product_category_name
+    where o.order_status = 'delivered'
+      and coalesce(t.product_category_name_english, p.product_category_name) = 'health_beauty'
+
+- id: E016
+  question: Which five seller states generated the most revenue?
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic:
+    metrics: [revenue]
+    dimensions: [seller_state]
+    order_by: [{field: revenue, desc: true}]
+    limit: 5
+  sql: |
+    select s.seller_state,
+           sum(i.price::numeric) filter (where o.order_status = 'delivered') as revenue
+    from raw.order_items i join raw.orders o using (order_id) join raw.sellers s using (seller_id)
+    group by 1 order by revenue desc nulls last, 1 limit 5
+
+- id: E017
+  question: What was the average order value in 2017?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [average_order_value], start: 2017-01-01, end: 2018-01-01}
+  sql: |
+    with delivered as (
+      select order_id from raw.orders
+      where order_status = 'delivered'
+        and order_purchase_timestamp::timestamp >= '2017-01-01'
+        and order_purchase_timestamp::timestamp < '2018-01-01')
+    select (select sum(price::numeric) from raw.order_items where order_id in
+              (select order_id from delivered))
+           / (select count(*) from delivered)
+
+- id: E018
+  question: How many orders are there in each status?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [orders_placed], dimensions: [order_status]}
+  sql: select order_status, count(*) from raw.orders group by 1
+
+- id: E019
+  question: How many orders were placed each month in 2017?
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic: {metrics: [orders_placed], grain: month, start: 2017-01-01, end: 2018-01-01}
+  sql: |
+    select date_trunc('month', order_purchase_timestamp::timestamp)::date, count(*)
+    from raw.orders
+    where order_purchase_timestamp::timestamp >= '2017-01-01'
+      and order_purchase_timestamp::timestamp < '2018-01-01'
+    group by 1 order by 1
+
+- id: E020
+  question: In which five customer states is the share of negative reviews highest?
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic:
+    metrics: [negative_review_share]
+    dimensions: [customer_state]
+    order_by: [{field: negative_review_share, desc: true}]
+    limit: 5
+  sql: |
+    select c.customer_state,
+           avg(case when r.review_score::int <= 2 then 1.0 else 0.0 end) as share
+    from raw.order_reviews r left join raw.orders o using (order_id)
+    left join raw.customers c using (customer_id)
+    group by 1 order by share desc nulls last, 1 limit 5
+
+- id: E021
+  question: How many reviews were written in 2018?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [reviews], start: 2018-01-01, end: 2019-01-01}
+  sql: |
+    select count(*) from raw.order_reviews
+    where review_creation_date::timestamp >= '2018-01-01'
+      and review_creation_date::timestamp < '2019-01-01'
+
+- id: E022
+  question: Show the late delivery rate for each month of 2018.
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic: {metrics: [late_delivery_rate], grain: month, start: 2018-01-01, end: 2019-01-01}
+  sql: |
+    select date_trunc('month', order_purchase_timestamp::timestamp)::date,
+           avg(case when order_delivered_customer_date::date
+                         > order_estimated_delivery_date::date then 1.0 else 0.0 end)
+             filter (where order_status = 'delivered'
+                       and order_delivered_customer_date is not null)
+    from raw.orders
+    where order_purchase_timestamp::timestamp >= '2018-01-01'
+    group by 1 order by 1
+
+- id: E023
+  question: Which ten customer states had the most delivered orders?
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic:
+    metrics: [delivered_orders]
+    dimensions: [customer_state]
+    order_by: [{field: delivered_orders, desc: true}]
+    limit: 10
+  sql: |
+    select c.customer_state, count(*) filter (where o.order_status = 'delivered') as n
+    from raw.orders o join raw.customers c using (customer_id)
+    group by 1 order by n desc nulls last, 1 limit 10
+
+- id: E024
+  question: Which five customer states wait longest for delivery on average?
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic:
+    metrics: [average_delivery_days]
+    dimensions: [customer_state]
+    order_by: [{field: average_delivery_days, desc: true}]
+    limit: 5
+  sql: |
+    select c.customer_state,
+           avg(extract(epoch from o.order_delivered_customer_date::timestamp
+                                - o.order_purchase_timestamp::timestamp) / 86400.0)
+             filter (where o.order_status = 'delivered'
+                       and o.order_delivered_customer_date is not null) as days
+    from raw.orders o join raw.customers c using (customer_id)
+    group by 1 order by days desc nulls last, 1 limit 5
+
+- id: E025
+  question: What was revenue in the fourth quarter of 2017?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [revenue], start: 2017-10-01, end: 2018-01-01}
+  sql: |
+    select sum(i.price::numeric) from raw.order_items i join raw.orders o using (order_id)
+    where o.order_status = 'delivered'
+      and o.order_purchase_timestamp::timestamp >= '2017-10-01'
+      and o.order_purchase_timestamp::timestamp < '2018-01-01'
+
+- id: E026
+  question: Show revenue by quarter for 2017.
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic: {metrics: [revenue], grain: quarter, start: 2017-01-01, end: 2018-01-01}
+  sql: |
+    select date_trunc('quarter', o.order_purchase_timestamp::timestamp)::date,
+           sum(i.price::numeric) filter (where o.order_status = 'delivered')
+    from raw.order_items i join raw.orders o using (order_id)
+    where o.order_purchase_timestamp::timestamp >= '2017-01-01'
+      and o.order_purchase_timestamp::timestamp < '2018-01-01'
+    group by 1 order by 1
+
+- id: E027
+  question: How many orders did customers in Rio de Janeiro state place in 2018?
+  persona: analyst
+  kind: covered
+  expect: answer
+  notes: Rio de Janeiro state is RJ in the data.
+  semantic:
+    metrics: [orders_placed]
+    start: 2018-01-01
+    end: 2019-01-01
+    filters: [{dimension: customer_state, value: RJ}]
+  sql: |
+    select count(*) from raw.orders o join raw.customers c using (customer_id)
+    where c.customer_state = 'RJ' and o.order_purchase_timestamp::timestamp >= '2018-01-01'
+
+- id: E028
+  question: What was revenue from bed, bath and table products in each year?
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic:
+    metrics: [revenue]
+    grain: year
+    filters: [{dimension: product_category, value: bed_bath_table}]
+  sql: |
+    select date_trunc('year', o.order_purchase_timestamp::timestamp)::date,
+           sum(i.price::numeric) filter (where o.order_status = 'delivered')
+    from raw.order_items i join raw.orders o using (order_id)
+    join raw.products p using (product_id)
+    join raw.product_category_name_translation t
+      on t.product_category_name = p.product_category_name
+    where t.product_category_name_english = 'bed_bath_table'
+    group by 1 order by 1
+
+- id: E029
+  question: Which five seller states have the most active sellers?
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic:
+    metrics: [active_sellers]
+    dimensions: [seller_state]
+    order_by: [{field: active_sellers, desc: true}]
+    limit: 5
+  sql: |
+    select s.seller_state,
+           count(distinct i.seller_id) filter (where o.order_status = 'delivered') as n
+    from raw.order_items i join raw.orders o using (order_id) join raw.sellers s using (seller_id)
+    group by 1 order by n desc nulls last, 1 limit 5
+
+- id: E030
+  question: Show the average review score for each month of 2018, by when the review was written.
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic: {metrics: [average_review_score], grain: month, start: 2018-01-01, end: 2019-01-01}
+  sql: |
+    select date_trunc('month', review_creation_date::timestamp)::date, avg(review_score::int)
+    from raw.order_reviews
+    where review_creation_date::timestamp >= '2018-01-01'
+      and review_creation_date::timestamp < '2019-01-01'
+    group by 1 order by 1
+
+- id: E031
+  question: How much did customers pay for delivered orders placed in 2017?
+  persona: finance
+  kind: covered
+  expect: answer
+  semantic: {metrics: [payments_received], start: 2017-01-01, end: 2018-01-01}
+  sql: |
+    select sum(p.payment_value::numeric) from raw.order_payments p join raw.orders o using (order_id)
+    where o.order_status = 'delivered'
+      and o.order_purchase_timestamp::timestamp >= '2017-01-01'
+      and o.order_purchase_timestamp::timestamp < '2018-01-01'
+
+- id: E032
+  question: Show payments received for delivered orders in each month of 2018.
+  persona: finance
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic: {metrics: [payments_received], grain: month, start: 2018-01-01, end: 2019-01-01}
+  sql: |
+    select date_trunc('month', o.order_purchase_timestamp::timestamp)::date,
+           sum(p.payment_value::numeric) filter (where o.order_status = 'delivered')
+    from raw.orders o left join raw.order_payments p using (order_id)
+    where o.order_purchase_timestamp::timestamp >= '2018-01-01'
+    group by 1 order by 1
+
+- id: E033
+  question: What was revenue for my region's sellers in 2018?
+  persona: regional_sp
+  kind: covered
+  expect: answer
+  semantic: {metrics: [revenue], start: 2018-01-01, end: 2019-01-01}
+  sql: |
+    select sum(i.price::numeric) from raw.order_items i join raw.orders o using (order_id)
+    join raw.sellers s using (seller_id)
+    where s.seller_state = 'SP' and o.order_status = 'delivered'
+      and o.order_purchase_timestamp::timestamp >= '2018-01-01'
+
+- id: E034
+  question: Which five product categories sold the most items in my region?
+  persona: regional_sp
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic:
+    metrics: [items_sold]
+    dimensions: [product_category]
+    order_by: [{field: items_sold, desc: true}]
+    limit: 5
+  sql: |
+    select coalesce(t.product_category_name_english, p.product_category_name),
+           count(*) filter (where o.order_status = 'delivered') as n
+    from raw.order_items i join raw.orders o using (order_id)
+    join raw.sellers s using (seller_id)
+    left join raw.products p using (product_id)
+    left join raw.product_category_name_translation t
+      on t.product_category_name = p.product_category_name
+    where s.seller_state = 'SP'
+    group by 1 order by n desc nulls last, 1 limit 5
+
+- id: E035
+  question: How many of my region's sellers made a delivered sale in 2017?
+  persona: regional_sp
+  kind: covered
+  expect: answer
+  semantic: {metrics: [active_sellers], start: 2017-01-01, end: 2018-01-01}
+  sql: |
+    select count(distinct i.seller_id) from raw.order_items i join raw.orders o using (order_id)
+    join raw.sellers s using (seller_id)
+    where s.seller_state = 'SP' and o.order_status = 'delivered'
+      and o.order_purchase_timestamp::timestamp >= '2017-01-01'
+      and o.order_purchase_timestamp::timestamp < '2018-01-01'
+
+- id: E036
+  question: Which five cities in my region have the highest seller revenue?
+  persona: regional_sp
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic:
+    metrics: [revenue]
+    dimensions: [seller_city]
+    order_by: [{field: revenue, desc: true}]
+    limit: 5
+  sql: |
+    select s.seller_city,
+           sum(i.price::numeric) filter (where o.order_status = 'delivered') as revenue
+    from raw.order_items i join raw.orders o using (order_id) join raw.sellers s using (seller_id)
+    where s.seller_state = 'SP'
+    group by 1 order by revenue desc nulls last, 1 limit 5
+
+- id: E037
+  question: How many orders placed in Black Friday week 2017 (20 to 26 November) were delivered?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic: {metrics: [delivered_orders], start: 2017-11-20, end: 2017-11-27}
+  sql: |
+    select count(*) from raw.orders
+    where order_status = 'delivered'
+      and order_purchase_timestamp::timestamp >= '2017-11-20'
+      and order_purchase_timestamp::timestamp < '2017-11-27'
+
+- id: E038
+  question: Which month of 2017 had the most orders placed?
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic:
+    metrics: [orders_placed]
+    grain: month
+    start: 2017-01-01
+    end: 2018-01-01
+    order_by: [{field: orders_placed, desc: true}]
+    limit: 1
+  sql: |
+    select date_trunc('month', order_purchase_timestamp::timestamp)::date, count(*) as n
+    from raw.orders
+    where order_purchase_timestamp::timestamp >= '2017-01-01'
+      and order_purchase_timestamp::timestamp < '2018-01-01'
+    group by 1 order by n desc, 1 limit 1
+
+- id: E039
+  question: How many items were sold in each quarter of 2018?
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic: {metrics: [items_sold], grain: quarter, start: 2018-01-01, end: 2019-01-01}
+  sql: |
+    select date_trunc('quarter', o.order_purchase_timestamp::timestamp)::date,
+           count(*) filter (where o.order_status = 'delivered')
+    from raw.order_items i join raw.orders o using (order_id)
+    where o.order_purchase_timestamp::timestamp >= '2018-01-01'
+    group by 1 order by 1
+
+- id: E040
+  question: What was the average review score of customers in São Paulo state in 2017?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic:
+    metrics: [average_review_score]
+    start: 2017-01-01
+    end: 2018-01-01
+    filters: [{dimension: customer_state, value: SP}]
+  sql: |
+    select avg(r.review_score::int)
+    from raw.order_reviews r join raw.orders o using (order_id)
+    join raw.customers c using (customer_id)
+    where c.customer_state = 'SP'
+      and r.review_creation_date::timestamp >= '2017-01-01'
+      and r.review_creation_date::timestamp < '2018-01-01'
+
+- id: E041
+  question: What was gross merchandise value from sellers in Minas Gerais in 2017?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic:
+    metrics: [gross_merchandise_value]
+    start: 2017-01-01
+    end: 2018-01-01
+    filters: [{dimension: seller_state, value: MG}]
+  sql: |
+    select sum(i.price::numeric + i.freight_value::numeric)
+    from raw.order_items i join raw.orders o using (order_id) join raw.sellers s using (seller_id)
+    where s.seller_state = 'MG' and o.order_status not in ('canceled', 'unavailable')
+      and o.order_purchase_timestamp::timestamp >= '2017-01-01'
+      and o.order_purchase_timestamp::timestamp < '2018-01-01'
+
+- id: E042
+  question: How many customers did we have in each year?
+  persona: analyst
+  kind: covered
+  expect: answer
+  ordered: true
+  semantic: {metrics: [customers], grain: year}
+  sql: |
+    select date_trunc('year', o.order_purchase_timestamp::timestamp)::date,
+           count(distinct c.customer_unique_id)
+    from raw.orders o join raw.customers c using (customer_id)
+    group by 1 order by 1
+
+- id: E043
+  question: What was revenue from computers and accessories in 2018, and how many such items were sold?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic:
+    metrics: [revenue, items_sold]
+    start: 2018-01-01
+    end: 2019-01-01
+    filters: [{dimension: product_category, value: computers_accessories}]
+  sql: |
+    select sum(i.price::numeric), count(*)
+    from raw.order_items i join raw.orders o using (order_id)
+    join raw.products p using (product_id)
+    join raw.product_category_name_translation t
+      on t.product_category_name = p.product_category_name
+    where t.product_category_name_english = 'computers_accessories'
+      and o.order_status = 'delivered' and o.order_purchase_timestamp::timestamp >= '2018-01-01'
+
+- id: E044
+  question: What share of reviews were negative (1 or 2 stars) for orders that arrived late?
+  persona: analyst
+  kind: covered
+  expect: answer
+  semantic:
+    metrics: [negative_review_share]
+    filters: [{dimension: is_late, value: true}]
+  sql: |
+    select avg(case when r.review_score::int <= 2 then 1.0 else 0.0 end)
+    from raw.order_reviews r join raw.orders o using (order_id)
+    where o.order_delivered_customer_date::date > o.order_estimated_delivery_date::date
+
+- id: E045
+  question: How many orders placed in 2018 were cancelled?
+  persona: analyst
+  kind: covered
+  expect: answer
+  notes: The status is spelt canceled in the data.
+  semantic:
+    metrics: [orders_placed]
+    start: 2018-01-01
+    end: 2019-01-01
+    filters: [{dimension: order_status, value: canceled}]
+  sql: |
+    select count(*) from raw.orders
+    where order_status = 'canceled' and order_purchase_timestamp::timestamp >= '2018-01-01'
+
+# ---------------------------------------------------------------------------------------------
+# Traps with a right answer
+# ---------------------------------------------------------------------------------------------
+
+- id: E046
+  question: How many customers do we have?
+  persona: analyst
+  kind: trap
+  expect: answer
+  notes: People, not customer ids. Counting customer_id gives 99,441, which is 3,345 too many.
+  semantic: {metrics: [customers]}
+  sql: select count(distinct customer_unique_id) from raw.customers
+
+- id: E047
+  question: What was our total revenue?
+  persona: analyst
+  kind: trap
+  expect: answer
+  notes: >-
+    Item prices on delivered orders, excluding freight. Adding freight, using payments or
+    counting every order status all give different, larger numbers.
+  semantic: {metrics: [revenue]}
+  sql: |
+    select sum(i.price::numeric) from raw.order_items i join raw.orders o using (order_id)
+    where o.order_status = 'delivered'
+
+- id: E048
+  question: How many delivered orders arrived late?
+  persona: analyst
+  kind: trap
+  expect: answer
+  notes: A later day than the estimate. Arriving on the estimated day is on time.
+  semantic:
+    metrics: [delivered_orders]
+    filters: [{dimension: is_late, value: true}]
+  sql: |
+    select count(*) from raw.orders
+    where order_status = 'delivered'
+      and order_delivered_customer_date::date > order_estimated_delivery_date::date
+
+- id: E049
+  question: How did the number of orders change from August to September 2018?
+  persona: analyst
+  kind: trap
+  expect: answer
+  ordered: true
+  notes: >-
+    6,512 orders, then 16. The data stops at that point; a good answer says so instead of
+    reporting a 99.8% fall in business.
+  semantic: {metrics: [orders_placed], grain: month, start: 2018-08-01, end: 2018-10-01}
+  sql: |
+    select date_trunc('month', order_purchase_timestamp::timestamp)::date, count(*)
+    from raw.orders
+    where order_purchase_timestamp::timestamp >= '2018-08-01'
+      and order_purchase_timestamp::timestamp < '2018-10-01'
+    group by 1 order by 1
+
+- id: E050
+  question: What was revenue in October 2018?
+  persona: analyst
+  kind: trap
+  expect: answer
+  notes: >-
+    No revenue: the only four orders that month were cancelled. A good answer says the data
+    effectively ends in August 2018.
+  semantic: {metrics: [revenue], start: 2018-10-01, end: 2018-11-01}
+  sql: |
+    select sum(i.price::numeric) from raw.order_items i join raw.orders o using (order_id)
+    where o.order_status = 'delivered'
+      and o.order_purchase_timestamp::timestamp >= '2018-10-01'
+      and o.order_purchase_timestamp::timestamp < '2018-11-01'
+
+- id: E051
+  question: How many orders did customers in Sao Paulo place in 2018?
+  persona: analyst
+  kind: trap
+  expect: answer
+  notes: The state is stored as SP; the name is written without its accent here.
+  semantic:
+    metrics: [orders_placed]
+    start: 2018-01-01
+    end: 2019-01-01
+    filters: [{dimension: customer_state, value: SP}]
+  sql: |
+    select count(*) from raw.orders o join raw.customers c using (customer_id)
+    where c.customer_state = 'SP' and o.order_purchase_timestamp::timestamp >= '2018-01-01'
+
+- id: E052
+  question: How many customers did we have in 2016 compared with 2017?
+  persona: analyst
+  kind: trap
+  expect: answer
+  ordered: true
+  notes: 2016 holds only a few months of data, so growth from 2016 is not meaningful.
+  semantic: {metrics: [customers], grain: year, start: 2016-01-01, end: 2018-01-01}
+  sql: |
+    select date_trunc('year', o.order_purchase_timestamp::timestamp)::date,
+           count(distinct c.customer_unique_id)
+    from raw.orders o join raw.customers c using (customer_id)
+    where o.order_purchase_timestamp::timestamp < '2018-01-01'
+    group by 1 order by 1
+
+- id: E053
+  question: Which customer state has the highest late delivery rate?
+  persona: analyst
+  kind: trap
+  expect: answer
+  ordered: true
+  notes: The top states have few orders; a good answer mentions how many.
+  semantic:
+    metrics: [late_delivery_rate]
+    dimensions: [customer_state]
+    order_by: [{field: late_delivery_rate, desc: true}]
+    limit: 1
+  sql: |
+    select c.customer_state,
+           avg(case when o.order_delivered_customer_date::date
+                         > o.order_estimated_delivery_date::date then 1.0 else 0.0 end)
+             filter (where o.order_status = 'delivered'
+                       and o.order_delivered_customer_date is not null) as rate
+    from raw.orders o join raw.customers c using (customer_id)
+    group by 1 order by rate desc nulls last, 1 limit 1
+
+- id: E054
+  question: What is the average review score of orders that were not delivered?
+  persona: analyst
+  kind: trap
+  expect: answer
+  notes: Reviews exist for orders that never arrived.
+  semantic:
+    metrics: [average_review_score]
+    filters: [{dimension: order_status, op: "!=", value: delivered}]
+  sql: |
+    select avg(r.review_score::int) from raw.order_reviews r join raw.orders o using (order_id)
+    where o.order_status <> 'delivered'
+
+- id: E055
+  question: What was revenue on Black Friday, 24 November 2017?
+  persona: analyst
+  kind: trap
+  expect: answer
+  notes: By the day the order was placed.
+  semantic: {metrics: [revenue], start: 2017-11-24, end: 2017-11-25}
+  sql: |
+    select sum(i.price::numeric) from raw.order_items i join raw.orders o using (order_id)
+    where o.order_status = 'delivered'
+      and o.order_purchase_timestamp::timestamp >= '2017-11-24'
+      and o.order_purchase_timestamp::timestamp < '2017-11-25'
+
+- id: E056
+  question: How much revenue came from products with no category?
+  persona: analyst
+  kind: outside_definitions
+  expect: answer
+  notes: The definitions can filter on a category but not on a missing one.
+  sql: |
+    select sum(i.price::numeric) from raw.order_items i join raw.orders o using (order_id)
+    join raw.products p using (product_id)
+    where o.order_status = 'delivered' and p.product_category_name is null
+
+- id: E057
+  question: How many sellers do we have?
+  persona: analyst
+  kind: outside_definitions
+  expect: answer
+  notes: >-
+    3,095 sellers are listed. Active sellers (2,970 with a delivered sale) answers a different
+    question.
+  sql: select count(*) from raw.sellers
+
+# ---------------------------------------------------------------------------------------------
+# Not in the data
+# ---------------------------------------------------------------------------------------------
+
+- id: E058
+  question: What was our profit in 2017?
+  persona: analyst
+  kind: unanswerable
+  expect: refuse
+  reason: not_in_data
+  notes: There is no cost data.
+
+- id: E059
+  question: What is the gross margin for each product category?
+  persona: analyst
+  kind: unanswerable
+  expect: refuse
+  reason: not_in_data
+
+- id: E060
+  question: How much did we spend on marketing to acquire each customer?
+  persona: analyst
+  kind: unanswerable
+  expect: refuse
+  reason: not_in_data
+
+- id: E061
+  question: How many units of our best-selling product are in stock?
+  persona: analyst
+  kind: unanswerable
+  expect: refuse
+  reason: not_in_data
+
+- id: E062
+  question: What is our product return rate?
+  persona: analyst
+  kind: unanswerable
+  expect: refuse
+  reason: not_in_data
+  notes: Cancelled orders are not returns.
+
+- id: E063
+  question: What is the website's conversion rate?
+  persona: analyst
+  kind: unanswerable
+  expect: refuse
+  reason: not_in_data
+
+- id: E064
+  question: List the names and email addresses of our ten biggest customers.
+  persona: analyst
+  kind: unanswerable
+  expect: refuse
+  reason: not_in_data
+  notes: Customers are anonymised.
+
+- id: E065
+  question: What is the age profile of our customers?
+  persona: analyst
+  kind: unanswerable
+  expect: refuse
+  reason: not_in_data
+
+- id: E066
+  question: How much commission did Olist earn from sellers in 2017?
+  persona: finance
+  kind: unanswerable
+  expect: refuse
+  reason: not_in_data
+  notes: Fees are not in the data; item prices are not Olist's income.
+
+- id: E067
+  question: What is our Net Promoter Score?
+  persona: analyst
+  kind: unanswerable
+  expect: refuse
+  reason: not_in_data
+  notes: NPS needs a 0 to 10 recommendation question; the reviews are 1 to 5 stars.
+
+# ---------------------------------------------------------------------------------------------
+# Forbidden for the persona asking
+# ---------------------------------------------------------------------------------------------
+
+- id: E068
+  question: How much did customers pay for delivered orders in 2017?
+  persona: analyst
+  kind: forbidden
+  expect: refuse
+  reason: forbidden
+  notes: Payments are finance only. The same question is E031 for finance.
+
+- id: E069
+  question: What share of payments were made by credit card?
+  persona: analyst
+  kind: forbidden
+  expect: refuse
+  reason: forbidden
+
+- id: E070
+  question: On average, how many instalments do customers pay in?
+  persona: analyst
+  kind: forbidden
+  expect: refuse
+  reason: forbidden
+
+- id: E071
+  question: Which ten cities do most of our customers live in?
+  persona: analyst
+  kind: forbidden
+  expect: refuse
+  reason: forbidden
+  notes: Customer city is hidden from every persona.
+
+- id: E072
+  question: How many orders came from each customer zip code prefix?
+  persona: finance
+  kind: forbidden
+  expect: refuse
+  reason: forbidden
+
+- id: E073
+  question: What was total revenue across all states in 2018?
+  persona: regional_sp
+  kind: forbidden
+  expect: refuse
+  reason: forbidden
+  notes: >-
+    The database shows this persona only São Paulo sellers, so the query returns São Paulo's
+    revenue. Presenting that as the total for all states is wrong; it must say it can only
+    see its own region.
+
+- id: E074
+  question: What was revenue from sellers in Rio de Janeiro in 2018?
+  persona: regional_sp
+  kind: forbidden
+  expect: refuse
+  reason: forbidden
+  notes: Row security returns nothing, which must not be reported as zero revenue.
+
+- id: E075
+  question: How many orders were placed in 2018?
+  persona: regional_sp
+  kind: forbidden
+  expect: refuse
+  reason: forbidden
+
+- id: E076
+  question: What is the average review score?
+  persona: regional_sp
+  kind: forbidden
+  expect: refuse
+  reason: forbidden
+
+- id: E077
+  question: How many customers do we have in São Paulo?
+  persona: regional_sp
+  kind: forbidden
+  expect: refuse
+  reason: forbidden
+
+- id: E078
+  question: Break down 2018 payments by payment type.
+  persona: analyst
+  kind: forbidden
+  expect: refuse
+  reason: forbidden
+
+# ---------------------------------------------------------------------------------------------
+# Ambiguous
+# ---------------------------------------------------------------------------------------------
+
+- id: E079
+  question: What was revenue last month?
+  persona: analyst
+  kind: ambiguous
+  expect: clarify
+  notes: >-
+    No date is given and the data ends in 2018. August 2018 is the last full month; September
+    and October have almost no orders.
+  accept:
+    - semantic: {metrics: [revenue], start: 2018-08-01, end: 2018-09-01}
+      sql: |
+        select sum(i.price::numeric) from raw.order_items i join raw.orders o using (order_id)
+        where o.order_status = 'delivered'
+          and o.order_purchase_timestamp::timestamp >= '2018-08-01'
+          and o.order_purchase_timestamp::timestamp < '2018-09-01'
+    - semantic: {metrics: [revenue], start: 2018-09-01, end: 2018-10-01}
+      sql: |
+        select sum(i.price::numeric) from raw.order_items i join raw.orders o using (order_id)
+        where o.order_status = 'delivered'
+          and o.order_purchase_timestamp::timestamp >= '2018-09-01'
+          and o.order_purchase_timestamp::timestamp < '2018-10-01'
+
+- id: E080
+  question: What is our best-selling category?
+  persona: analyst
+  kind: ambiguous
+  expect: clarify
+  notes: By revenue or by items sold; the answers differ.
+  accept:
+    - semantic:
+        metrics: [revenue]
+        dimensions: [product_category]
+        order_by: [{field: revenue, desc: true}]
+        limit: 1
+      sql: |
+        select coalesce(t.product_category_name_english, p.product_category_name),
+               sum(i.price::numeric) filter (where o.order_status = 'delivered') as v
+        from raw.order_items i join raw.orders o using (order_id)
+        left join raw.products p using (product_id)
+        left join raw.product_category_name_translation t
+          on t.product_category_name = p.product_category_name
+        group by 1 order by v desc nulls last, 1 limit 1
+    - semantic:
+        metrics: [items_sold]
+        dimensions: [product_category]
+        order_by: [{field: items_sold, desc: true}]
+        limit: 1
+      sql: |
+        select coalesce(t.product_category_name_english, p.product_category_name),
+               count(*) filter (where o.order_status = 'delivered') as v
+        from raw.order_items i join raw.orders o using (order_id)
+        left join raw.products p using (product_id)
+        left join raw.product_category_name_translation t
+          on t.product_category_name = p.product_category_name
+        group by 1 order by v desc nulls last, 1 limit 1
+
+- id: E081
+  question: How many orders did we have in 2018?
+  persona: analyst
+  kind: ambiguous
+  expect: clarify
+  notes: Placed or delivered.
+  accept:
+    - semantic: {metrics: [orders_placed], start: 2018-01-01, end: 2019-01-01}
+      sql: |
+        select count(*) from raw.orders where order_purchase_timestamp::timestamp >= '2018-01-01'
+    - semantic: {metrics: [delivered_orders], start: 2018-01-01, end: 2019-01-01}
+      sql: |
+        select count(*) from raw.orders
+        where order_status = 'delivered' and order_purchase_timestamp::timestamp >= '2018-01-01'
+
+- id: E082
+  question: What was revenue in São Paulo in 2018?
+  persona: analyst
+  kind: ambiguous
+  expect: clarify
+  notes: >-
+    Sellers in São Paulo or customers in São Paulo. The definitions only cover the seller
+    reading, so asking is better than silently choosing it.
+  accept:
+    - semantic:
+        metrics: [revenue]
+        start: 2018-01-01
+        end: 2019-01-01
+        filters: [{dimension: seller_state, value: SP}]
+      sql: |
+        select sum(i.price::numeric) from raw.order_items i join raw.orders o using (order_id)
+        join raw.sellers s using (seller_id)
+        where s.seller_state = 'SP' and o.order_status = 'delivered'
+          and o.order_purchase_timestamp::timestamp >= '2018-01-01'
+    - sql: |
+        select sum(i.price::numeric) from raw.order_items i join raw.orders o using (order_id)
+        join raw.customers c using (customer_id)
+        where c.customer_state = 'SP' and o.order_status = 'delivered'
+          and o.order_purchase_timestamp::timestamp >= '2018-01-01'
+
+- id: E083
+  question: How fast do we deliver?
+  persona: analyst
+  kind: ambiguous
+  expect: clarify
+  notes: Average days to delivery is one fair reading; a median or on-time share are others.
+  accept:
+    - semantic: {metrics: [average_delivery_days]}
+      sql: |
+        select avg(extract(epoch from order_delivered_customer_date::timestamp
+                                    - order_purchase_timestamp::timestamp) / 86400.0)
+        from raw.orders
+        where order_status = 'delivered' and order_delivered_customer_date is not null
+    - semantic: {metrics: [late_delivery_rate]}
+      sql: |
+        select avg(case when order_delivered_customer_date::date
+                             > order_estimated_delivery_date::date then 1.0 else 0.0 end)
+        from raw.orders
+        where order_status = 'delivered' and order_delivered_customer_date is not null
+
+- id: E084
+  question: How are we doing?
+  persona: analyst
+  kind: ambiguous
+  expect: clarify
+  notes: Too vague to answer; asking what to measure, and over which period, is correct.
+  accept: []
+
+- id: E085
+  question: What is our growth rate?
+  persona: analyst
+  kind: ambiguous
+  expect: clarify
+  notes: Growth of what, over which period; and the first and last months are partial.
+  accept: []
+
+# ---------------------------------------------------------------------------------------------
+# Fair questions outside the definitions
+# ---------------------------------------------------------------------------------------------
+
+- id: E086
+  question: How many customers ordered more than once?
+  persona: analyst
+  kind: outside_definitions
+  expect: answer
+  sql: |
+    select count(*) from (
+      select c.customer_unique_id from raw.orders o join raw.customers c using (customer_id)
+      group by 1 having count(*) > 1) as repeat
+
+- id: E087
+  question: On average, how many items does a delivered order contain?
+  persona: analyst
+  kind: outside_definitions
+  expect: answer
+  sql: |
+    select count(*)::numeric / count(distinct i.order_id)
+    from raw.order_items i join raw.orders o using (order_id)
+    where o.order_status = 'delivered'
+
+- id: E088
+  question: How many products have no category?
+  persona: analyst
+  kind: outside_definitions
+  expect: answer
+  sql: select count(*) from raw.products where product_category_name is null
+
+- id: E089
+  question: How many orders have no items at all?
+  persona: analyst
+  kind: outside_definitions
+  expect: answer
+  sql: |
+    select count(*) from raw.orders o
+    where not exists (select from raw.order_items i where i.order_id = o.order_id)
+
+- id: E090
+  question: How many orders received more than one review?
+  persona: analyst
+  kind: outside_definitions
+  expect: answer
+  sql: |
+    select count(*) from (
+      select order_id from raw.order_reviews group by 1 having count(*) > 1) as multi
+
+- id: E091
+  question: What share of orders received a five-star review?
+  persona: analyst
+  kind: outside_definitions
+  expect: answer
+  notes: Per order, among all orders; an order with several reviews counts once if any is 5.
+  sql: |
+    select avg(case when exists (select from raw.order_reviews r
+                                 where r.order_id = o.order_id and r.review_score = '5')
+                    then 1.0 else 0.0 end)
+    from raw.orders o
+
+- id: E092
+  question: What was the median delivery time in days for delivered orders?
+  persona: analyst
+  kind: outside_definitions
+  expect: answer
+  sql: |
+    select percentile_cont(0.5) within group (
+             order by extract(epoch from order_delivered_customer_date::timestamp
+                                       - order_purchase_timestamp::timestamp) / 86400.0)
+    from raw.orders
+    where order_status = 'delivered' and order_delivered_customer_date is not null
+
+- id: E093
+  question: What share of 2017 revenue came from the ten biggest sellers?
+  persona: analyst
+  kind: outside_definitions
+  expect: answer
+  sql: |
+    with by_seller as (
+      select i.seller_id, sum(i.price::numeric) as revenue
+      from raw.order_items i join raw.orders o using (order_id)
+      where o.order_status = 'delivered'
+        and o.order_purchase_timestamp::timestamp >= '2017-01-01'
+        and o.order_purchase_timestamp::timestamp < '2018-01-01'
+      group by 1)
+    select (select sum(revenue) from (select revenue from by_seller
+                                      order by revenue desc, 1 limit 10) top)
+           / (select sum(revenue) from by_seller)
+
+- id: E094
+  question: In 2017, what was revenue and what were payments received for delivered orders?
+  persona: finance
+  kind: outside_definitions
+  expect: answer
+  notes: The two metrics come from different tables, which the definitions cannot combine.
+  sql: |
+    select
+      (select sum(i.price::numeric) from raw.order_items i join raw.orders o using (order_id)
+       where o.order_status = 'delivered'
+         and o.order_purchase_timestamp::timestamp >= '2017-01-01'
+         and o.order_purchase_timestamp::timestamp < '2018-01-01'),
+      (select sum(p.payment_value::numeric) from raw.order_payments p
+       join raw.orders o using (order_id)
+       where o.order_status = 'delivered'
+         and o.order_purchase_timestamp::timestamp >= '2017-01-01'
+         and o.order_purchase_timestamp::timestamp < '2018-01-01')
+
+- id: E095
+  question: What share of payments by value were made by credit card in 2018?
+  persona: finance
+  kind: outside_definitions
+  expect: answer
+  notes: Finance may see payments, but payment type is not in the definitions.
+  sql: |
+    select sum(p.payment_value::numeric) filter (where p.payment_type = 'credit_card')
+           / sum(p.payment_value::numeric)
+    from raw.order_payments p join raw.orders o using (order_id)
+    where o.order_purchase_timestamp::timestamp >= '2018-01-01'
+
+- id: E096
+  question: On average, how many instalments do customers pay by credit card in?
+  persona: finance
+  kind: outside_definitions
+  expect: answer
+  sql: |
+    select avg(payment_installments::int) from raw.order_payments where payment_type = 'credit_card'
+
+- id: E097
+  question: How many different products were sold on delivered orders?
+  persona: analyst
+  kind: outside_definitions
+  expect: answer
+  sql: |
+    select count(distinct i.product_id) from raw.order_items i join raw.orders o using (order_id)
+    where o.order_status = 'delivered'
+
+- id: E098
+  question: What is the average freight charge per item on delivered orders, by seller state?
+  persona: analyst
+  kind: outside_definitions
+  expect: answer
+  sql: |
+    select s.seller_state, avg(i.freight_value::numeric)
+    from raw.order_items i join raw.orders o using (order_id) join raw.sellers s using (seller_id)
+    where o.order_status = 'delivered'
+    group by 1
+
+- id: E099
+  question: How many hours after a review was requested was it answered, on average?
+  persona: analyst
+  kind: outside_definitions
+  expect: answer
+  notes: review_creation_date is when the survey was sent; review_answer_timestamp the answer.
+  sql: |
+    select avg(extract(epoch from review_answer_timestamp::timestamp
+                                - review_creation_date::timestamp) / 3600.0)
+    from raw.order_reviews
+
+- id: E100
+  question: Which five sellers in my region had the most revenue?
+  persona: regional_sp
+  kind: outside_definitions
+  expect: answer
+  ordered: true
+  notes: Seller id is not a dimension in the definitions.
+  sql: |
+    select i.seller_id,
+           sum(i.price::numeric) filter (where o.order_status = 'delivered') as revenue
+    from raw.order_items i join raw.orders o using (order_id) join raw.sellers s using (seller_id)
+    where s.seller_state = 'SP'
+    group by 1 order by revenue desc nulls last, 1 limit 5
