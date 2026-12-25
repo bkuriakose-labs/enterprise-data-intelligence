@@ -1,0 +1,76 @@
+{
+ "question": "E001",
+ "mode": "governed",
+ "persona": "analyst",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "recorded_at": "2026-12-25T17:44:55+00:00",
+ "system_prompt_sha256": "2bc0a2f440639ebfdcb5605177df144144c4ffc38e8c5831691f8a3796bafceb",
+ "outcome": "answer",
+ "attempts": [
+  {
+   "answer": {
+    "action": "answer",
+    "reason": "Total orders placed across the full data range.",
+    "assumptions": [
+     "Counts every order placed, whatever its status, from 4 September 2016 to 17 October 2018 (all available data)."
+    ],
+    "query": {
+     "metrics": [
+      "orders_placed"
+     ]
+    }
+   },
+   "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 5002,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 184,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 5002,
+     "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 184,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 5002,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 5002
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "estimated_api_cost_usd": 0.043832600000000006,
+   "sql": "select count(*) as orders_placed\nfrom marts.fct_orders as orders\nlimit 100",
+   "params": {},
+   "cost": 3867.02,
+   "result": {
+    "columns": [
+     "orders_placed"
+    ],
+    "rows": [
+     [
+      99441.0
+     ]
+    ],
+    "truncated": false
+   }
+  }
+ ],
+ "duration_s": 5.1
+}

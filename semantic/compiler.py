@@ -37,6 +37,8 @@ class Fact:
     joins: dict[str, dict[str, str]]
     dimensions: dict[str, dict[str, str]]
     metrics: dict[str, dict[str, str]]
+    description: str = ""
+    time_meaning: str = ""
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,8 @@ def load(path: Path = MODEL) -> Model:
             joins=f.get("joins", {}),
             dimensions=f.get("dimensions", {}),
             metrics=f["metrics"],
+            description=f.get("description", ""),
+            time_meaning=f.get("time_meaning", ""),
         )
         for name, f in raw["facts"].items()
     }
