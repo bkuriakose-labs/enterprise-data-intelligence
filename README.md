@@ -4,10 +4,13 @@ Ask a business question in plain English and get an answer you can check: built 
 metric definitions, limited to the data you are allowed to see, and shown with the SQL and the
 checks behind it.
 
-> **Status: week 3 of 8.** Data loaded and modelled with dbt; agreed definitions compiled to
+**Live demo:** [every answer, both ways, with its SQL and checks](https://bkuriakose.dev/demo/data-questions/) ·
+**Write-up:** [Claude's SQL was fine. The numbers were still wrong](https://bkuriakose.dev/blog/sql-right-numbers-wrong)
+
+> **Status: week 4 of 8.** Data loaded and modelled with dbt; agreed definitions compiled to
 > SQL; three personas whose access PostgreSQL enforces; safety checks on every query; all 100
-> evaluation questions asked through Claude, governed and baseline, and scored; a static trace
-> viewer for every answer. Next: the live demo.
+> evaluation questions asked through Claude, governed and baseline, and scored; every answer
+> published as a static trace. Next: a demo video, then a baseline given the definitions as text.
 
 ## The problem
 
@@ -16,17 +19,18 @@ SQL directly remove the wait but add new risks: two people asking about "revenue
 numbers, a query quietly reads data its user should not see, and a wrong answer looks exactly as
 confident as a right one.
 
-This project measures how far governance closes that gap. The same set of about 100 questions,
-each with a known correct result, goes through two systems:
+This project measures what agreed definitions add. The same 100 questions, each with a known
+correct result, go through two systems:
 
-- **Governed:** the model sees agreed metric definitions, every query is checked before it runs,
-  and the database enforces each user's permissions.
-- **Baseline:** the model writes its own SQL against the same tables, as the same persona, with
-  only table and column names to go on.
+- **Governed:** the model picks from agreed metric definitions and a compiler writes the SQL.
+- **Baseline:** the model writes its own SQL against the same tables, seeing table and column
+  names, types and short value lists, but not the definitions.
 
-Both are scored on correct answers, wrong refusals, and answers that are confidently wrong. The
-set includes trap questions: things the data cannot answer (there is no cost data, so no profit),
-ambiguous ones (revenue with or without freight), and ones the asking role must be refused.
+In both, every query is checked before it runs and runs as the asking persona, so the database
+enforces the same permissions. Both are scored on right answers, wrong refusals and answers that
+are confidently wrong. The set includes questions the data cannot answer (there is no cost data,
+so no profit), ambiguous ones (best-selling by revenue or by items sold), and ones the asking
+persona must be refused.
 
 ## Data
 
@@ -185,7 +189,9 @@ python -m assistant.run --mode governed --ids E001   # ask Claude again (uses yo
 - [x] Question loop with Claude; recorded answers
 - [x] Evaluation: governed system against the baseline
 - [x] Trace viewer: a static page per question, built from the recordings
-- [ ] Live demo; demo video
+- [x] Live demo: [bkuriakose.dev/demo/data-questions](https://bkuriakose.dev/demo/data-questions/)
+- [ ] Demo video
+- [ ] Baseline given the definitions as text; repeat runs to measure variation
 
 **v2 (weeks 6 to 8)**
 - [ ] Cost and latency per question; OpenTelemetry
