@@ -61,13 +61,27 @@ PERSONA_LABEL = {
 }
 
 
-def page(title: str, body: str, depth: int = 0) -> str:
+CSP = (
+    "default-src 'none'; style-src 'self'; img-src data:; "
+    "script-src https://static.cloudflareinsights.com; connect-src https://cloudflareinsights.com"
+)
+DESCRIPTION = (
+    "100 business questions asked of Claude two ways, governed by agreed definitions and not: "
+    "every answer, its SQL, the checks and the reference result."
+)
+
+
+def page(title: str, body: str, depth: int = 0, home: str | None = None) -> str:
     up = "../" * depth
+    back = f' <a href="{escape(home)}">Back to {escape(home_name(home))}</a>' if home else ""
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{CSP}">
+<meta name="description" content="{escape(DESCRIPTION)}">
+<link rel="icon" href="data:,">
 <title>{escape(title)}</title>
 <link rel="stylesheet" href="{up}style.css">
 </head>
@@ -77,7 +91,7 @@ def page(title: str, body: str, depth: int = 0) -> str:
 {body}
 </main>
 <footer>Built from recorded answers; nothing on this site calls a model or a database.
-Data: Olist, CC BY-NC-SA 4.0.</footer>
+Data: Olist, CC BY-NC-SA 4.0.{back}</footer>
 </body>
 </html>
 """
@@ -185,6 +199,7 @@ def question_page(
     expected: list[list[list[Any]]],
     prev_id: str | None,
     next_id: str | None,
+    home: str | None = None,
 ) -> str:
     meta = (
         f"{escape(KIND_LABEL[q.kind])} · asked as {escape(PERSONA_LABEL[q.persona])} · "
@@ -227,11 +242,14 @@ def question_page(
     if next_id:
         nav.append(f'<a href="{next_id}.html">{next_id} →</a>')
     body.append(f"<nav>{' · '.join(nav)}</nav>")
-    return page(f"{q.id}: {q.question}", "\n".join(body), depth=1)
+    return page(f"{q.id}: {q.question}", "\n".join(body), depth=1, home=home)
 
 
 def index_page(
-    questions: list[Question], verdicts: dict[str, dict[str, str]], tokens: Counter[str]
+    questions: list[Question],
+    verdicts: dict[str, dict[str, str]],
+    tokens: Counter[str],
+    home: str | None = None,
 ) -> str:
     tally: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
     for q in questions:
@@ -281,10 +299,16 @@ baseline {tokens["baseline"]:,}.</p>"""
             "<thead><tr><th>Id</th><th>Question</th><th>Asked as</th><th>Governed</th>"
             f"<th>Baseline</th></tr></thead><tbody>{''.join(items)}</tbody></table></div>"
         )
-    return page("Answer traces: enterprise data intelligence", intro + "\n".join(sections))
+    return page(
+        "Answer traces: enterprise data intelligence", intro + "\n".join(sections), home=home
+    )
 
 
-def build(out: Path = OUT) -> int:
+def home_name(url: str) -> str:
+    return url.split("//")[-1].strip("/")
+
+
+def build(out: Path = OUT, home: str | None = None) -> int:
     questions = load()
     expected = expected_answers()
     records: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
@@ -318,10 +342,11 @@ def build(out: Path = OUT) -> int:
             expected.get(q.id, []),
             ids[i - 1] if i else None,
             ids[i + 1] if i + 1 < len(ids) else None,
+            home,
         )
         (out / "q" / f"{q.id}.html").write_text(html, encoding="utf-8", newline="\n")
     (out / "index.html").write_text(
-        index_page(questions, verdicts, tokens), encoding="utf-8", newline="\n"
+        index_page(questions, verdicts, tokens, home), encoding="utf-8", newline="\n"
     )
     return len(questions)
 
@@ -329,8 +354,9 @@ def build(out: Path = OUT) -> int:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Build the static trace viewer.")
     p.add_argument("--out", type=Path, default=OUT)
+    p.add_argument("--home", help="link back to this site in every footer")
     args = p.parse_args(argv)
-    n = build(args.out)
+    n = build(args.out, args.home)
     print(f"{n} question pages and an index written to {args.out}")
     return 0
 

@@ -22,3 +22,10 @@ def test_values_are_escaped_and_formatted() -> None:
     assert fmt(99441.0) == "99,441" and fmt(None).endswith("empty</span>")
     assert fmt(4.289980432268967) == "4.29"
     assert "No rows" in table(["a"], [])
+
+
+def test_home_link_and_strict_policy(tmp_path: Path) -> None:
+    build(tmp_path, home="https://bkuriakose.dev/")
+    index = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert 'href="https://bkuriakose.dev/">Back to bkuriakose.dev</a>' in index
+    assert "default-src 'none'" in index and "<script" not in index
