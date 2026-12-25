@@ -1,3 +1,5 @@
+{{ config(post_hook=["{{ grant_columns_except(['edi_analyst'], ['payments_value', 'payment_count']) }}", "{{ grant_select(['edi_finance']) }}"]) }}
+
 -- One row per order, with its items, payments and delivery in one place. Money is kept in its
 -- parts (items, freight, payments) because "revenue" can mean more than one of them; the
 -- semantic layer decides which.

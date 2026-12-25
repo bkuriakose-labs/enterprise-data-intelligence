@@ -1,0 +1,160 @@
+# The agreed business definitions. The language model chooses from these; it never writes SQL
+# for the governed path. Each metric belongs to one fact table and is an aggregate over it,
+# optionally filtered. Dimensions are columns of the fact or of a table joined to it.
+# Field references use the fact's alias or a join's name, e.g. `items.price`, `product.category`.
+
+version: 1
+
+facts:
+  orders:
+    table: marts.fct_orders
+    description: One row per order.
+    time: orders.purchased_at
+    time_meaning: when the order was placed
+    dimensions:
+      order_status:
+        expr: orders.status
+        description: >-
+          delivered, shipped, canceled, unavailable, invoiced, processing, created or approved.
+      customer_state:
+        expr: orders.customer_state
+        description: Two-letter Brazilian state of the customer on that order, e.g. SP, RJ.
+      is_late:
+        expr: orders.is_late
+        description: Delivered on a later day than the estimate. Empty when not delivered.
+    metrics:
+      orders_placed:
+        expr: count(*)
+        description: Every order placed, whatever happened to it afterwards.
+      delivered_orders:
+        expr: count(*)
+        filter: orders.status = 'delivered'
+        description: >-
+          Orders with status delivered. 8 of them have no delivery date, so delivery-time
+          metrics leave them out.
+      customers:
+        expr: count(distinct orders.customer_key)
+        description: >-
+          People who placed at least one order. Counts customer_unique_id, not customer_id,
+          which is new for every order.
+      late_delivery_rate:
+        expr: avg(case when orders.is_late then 1.0 else 0.0 end)
+        filter: orders.is_delivered
+        unit: share
+        description: >-
+          Share of delivered orders with a delivery date that arrived on a later day than the
+          estimated delivery date. Arriving on the estimated day is on time.
+      average_delivery_days:
+        expr: avg(orders.delivery_days)
+        filter: orders.is_delivered
+        unit: days
+        description: Days from placing the order to delivery, for delivered orders.
+      average_order_value:
+        expr: sum(orders.items_value) / nullif(count(*), 0)
+        filter: orders.status = 'delivered'
+        unit: BRL
+        description: Revenue per delivered order (item prices, excluding freight).
+      payments_received:
+        expr: sum(orders.payments_value)
+        filter: orders.status = 'delivered'
+        unit: BRL
+        description: >-
+          What customers paid for delivered orders, including freight, instalment interest and
+          vouchers. Finance only.
+
+  order_items:
+    table: marts.fct_order_items
+    alias: items
+    description: One row per item sold.
+    time: items.purchased_at
+    time_meaning: when the order was placed
+    joins:
+      product:
+        table: marts.dim_products
+        condition: product.product_id = items.product_id
+      seller:
+        table: marts.dim_sellers
+        condition: seller.seller_id = items.seller_id
+    dimensions:
+      product_category:
+        expr: product.category
+        description: Product category in English; 610 products have none.
+      seller_state:
+        expr: items.seller_state
+        description: Two-letter Brazilian state of the seller.
+      seller_city:
+        expr: seller.city
+        description: City of the seller.
+      order_status:
+        expr: items.order_status
+        description: Status of the order the item belongs to.
+    metrics:
+      revenue:
+        expr: sum(items.price)
+        filter: items.order_status = 'delivered'
+        unit: BRL
+        description: >-
+          Item prices on delivered orders, excluding freight. This is what "revenue" means
+          unless freight or payments are asked for explicitly.
+      freight:
+        expr: sum(items.freight)
+        filter: items.order_status = 'delivered'
+        unit: BRL
+        description: Freight charged on delivered orders.
+      gross_merchandise_value:
+        expr: sum(items.price + items.freight)
+        filter: items.order_status not in ('canceled', 'unavailable')
+        unit: BRL
+        description: >-
+          Item prices plus freight on every order except cancelled and unavailable ones,
+          including orders not yet delivered.
+      items_sold:
+        expr: count(*)
+        filter: items.order_status = 'delivered'
+        description: Items on delivered orders.
+      active_sellers:
+        expr: count(distinct items.seller_id)
+        filter: items.order_status = 'delivered'
+        description: Sellers with at least one item on a delivered order.
+
+  reviews:
+    table: marts.fct_reviews
+    description: >-
+      One row per review and order. A review that covers several orders counts once for each.
+    time: reviews.created_at
+    time_meaning: when the review was written
+    joins:
+      orders:
+        table: marts.fct_orders
+        condition: orders.order_id = reviews.order_id
+    dimensions:
+      customer_state:
+        expr: orders.customer_state
+        description: State of the customer on the reviewed order.
+      order_status:
+        expr: orders.status
+        description: Status of the reviewed order.
+      is_late:
+        expr: orders.is_late
+        description: Whether the reviewed order arrived on a later day than the estimate.
+    metrics:
+      average_review_score:
+        expr: avg(reviews.score)
+        unit: score 1-5
+        description: Mean review score, 1 (worst) to 5 (best).
+      reviews:
+        expr: count(*)
+        description: Reviews written.
+      negative_review_share:
+        expr: avg(case when reviews.score <= 2 then 1.0 else 0.0 end)
+        unit: share
+        description: Share of reviews scoring 1 or 2.
+
+# Asked about, but not in the data. Questions about these are refused, not estimated.
+not_available:
+  profit: there is no cost data, so no profit, margin or cost of goods.
+  marketing: no marketing spend, campaigns or acquisition channels.
+  stock: no stock levels or inventory.
+  returns: no returns or refunds beyond the order status.
+  web_traffic: no visits, sessions or conversion rates.
+  customer_identity: customers are anonymised; there are no names, emails or phone numbers.

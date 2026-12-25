@@ -4,8 +4,8 @@ Ask a business question in plain English and get an answer you can check: built 
 metric definitions, limited to the data you are allowed to see, and shown with the SQL and the
 checks behind it.
 
-> **Status: week 1 of 8.** The dataset is downloaded, verified, described and loaded into
-> PostgreSQL, with dbt models and 39 data tests. Next: the semantic layer and permissions.
+> **Status: week 2 of 8.** Data loaded and modelled with dbt; agreed definitions compiled to
+> SQL; three personas whose access PostgreSQL enforces. Next: the evaluation question set.
 
 ## The problem
 
@@ -61,12 +61,32 @@ about 9 seconds. dbt turns them into typed staging views and these marts
 39 dbt tests check keys, relationships, allowed values and the traps above. CI builds everything
 on a 434-order sample chosen to include each trap.
 
+## Definitions and permissions
+
+Questions are answered from agreed definitions, not from whatever SQL a model writes. Revenue,
+for example, is item prices on delivered orders, excluding freight; customers are people, not
+customer ids; late means delivered on a later day than the estimate. The model picks metrics,
+dimensions and filters, and `semantic/compiler.py` writes the SQL, with values passed as
+parameters.
+
+Each persona has its own database login, and PostgreSQL decides what it sees
+([ADR 0003](docs/architecture-decisions/0003-permissions-in-the-database.md)):
+
+| Persona | Sees | Does not see |
+| --- | --- | --- |
+| Analyst | orders, items, reviews, sellers, products, customers by state | payments, customer city and zip |
+| Finance | the same, plus payments | customer city and zip |
+| Regional manager (São Paulo) | items, sellers and products for São Paulo sellers | anything else |
+
+Every login is read-only with a 10-second time limit and cannot switch to another persona.
+Tests check each persona against this table on every build.
+
 ## Design
 
 | Part | Choice |
 | --- | --- |
 | Warehouse | PostgreSQL, with dbt staging models and marts |
-| Definitions | Metrics, dimensions and joins in YAML, each with a written definition |
+| Definitions | 15 metrics with dimensions and joins in [semantic/model.yml](semantic/model.yml); the model picks them and a compiler writes the SQL ([ADR 0006](docs/architecture-decisions/0006-semantic-queries-compiled-to-sql.md)) |
 | Permissions | PostgreSQL roles, column grants and row-level security ([ADR 0003](docs/architecture-decisions/0003-permissions-in-the-database.md)) |
 | Query checks | sqlglot: read-only, allowed tables and columns only, row and cost limits |
 | Language model | Claude Opus 5.5 through Claude Code, each answer recorded once and replayed ([ADR 0002](docs/architecture-decisions/0002-claude-through-claude-code-recorded.md)) |
@@ -81,9 +101,10 @@ Python 3.12 and Docker.
 ```
 python -m venv .venv
 .venv\Scripts\activate            # Windows; on macOS or Linux: source .venv/bin/activate
-pip install -r requirements-dev.txt -r requirements-warehouse.txt
+pip install -r requirements-dev.txt -r requirements-warehouse.txt -r requirements-app.txt
 docker compose up -d --wait        # PostgreSQL on 127.0.0.1:5433
 python -m ingestion.olist.load     # downloads and checks the data first if needed
+python -m security.apply           # persona logins; dbt grants them their tables
 dbt build --project-dir warehouse --profiles-dir warehouse
 pytest -q                          # unit tests; EDI_STACK=1 adds the warehouse build on the sample
 ```
@@ -93,8 +114,8 @@ pytest -q                          # unit tests; EDI_STACK=1 adds the warehouse 
 **v1 (weeks 1 to 5)**
 - [x] Dataset download with checksum; data description
 - [x] PostgreSQL load; dbt staging models and marts with tests
-- [ ] Semantic layer: metrics, dimensions, joins
-- [ ] Roles, column grants and row-level security
+- [x] Semantic layer: metrics, dimensions, joins, compiled to SQL
+- [x] Roles, column grants and row-level security
 - [ ] Evaluation set of about 100 questions with correct results, including traps
 - [ ] Query checks and the question loop with Claude
 - [ ] Evaluation: governed system against the raw-schema baseline

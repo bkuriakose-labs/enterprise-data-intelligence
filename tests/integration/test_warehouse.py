@@ -1,47 +1,8 @@
-"""Load the sample into a separate database and build every dbt model and test on it.
+"""The dbt models on the sample: nothing lost, people counted as people, traps flagged."""
 
-The test database is dropped and recreated each run, so the full data in the main database is
-never touched.
-"""
-
-import os
-from pathlib import Path
-
-import psycopg
 import pytest
 
-from ingestion.olist.load import DSN, load
-
-pytestmark = [
-    pytest.mark.integration,
-    pytest.mark.skipif(os.environ.get("EDI_STACK") != "1", reason="needs EDI_STACK=1"),
-]
-
-ROOT = Path(__file__).resolve().parents[2]
-TEST_DB = "edi_test"
-
-
-@pytest.fixture(scope="module")
-def warehouse():
-    with psycopg.connect(DSN, autocommit=True) as admin:
-        admin.execute(f"drop database if exists {TEST_DB} with (force)")
-        admin.execute(f"create database {TEST_DB}")
-    dsn = DSN.rsplit("/", 1)[0] + f"/{TEST_DB}"
-    load(dsn, ROOT / "sample-data/olist")
-
-    from dbt.cli.main import dbtRunner
-
-    os.environ["EDI_PG_DB"] = TEST_DB
-    try:
-        project = str(ROOT / "warehouse")
-        result = dbtRunner().invoke(
-            ["build", "--project-dir", project, "--profiles-dir", project, "--quiet"]
-        )
-    finally:
-        del os.environ["EDI_PG_DB"]
-    assert result.success, result.exception
-    with psycopg.connect(dsn) as conn:
-        yield conn
+pytestmark = pytest.mark.integration
 
 
 def one(conn, query):

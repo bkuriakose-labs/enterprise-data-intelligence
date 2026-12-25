@@ -1,3 +1,5 @@
+{{ config(post_hook="{{ grant_select(['edi_finance']) }}") }}
+
 select
     p.order_id,
     p.payment_number,
