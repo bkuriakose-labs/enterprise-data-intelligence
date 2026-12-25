@@ -82,3 +82,9 @@ def test_rows_with_nothing_to_report_may_be_left_out() -> None:
     want = [["2018-08-01", 0.0619], ["2018-09-01", None]]
     assert matches([["2018-08-01", 0.0619]], want, True, ["month", "rate"])
     assert not matches([["2018-08-01", 0.0619]], [["2018-08-01", 0.0619], ["x", 1.0]], True)
+
+
+def test_figures_side_by_side_match_rows() -> None:
+    want = [["2018-08-01", 6512.0], ["2018-09-01", 16.0]]
+    assert matches([[6512.0, 16.0, -6496.0, -99.75]], want, True, ["aug", "sep", "change", "pct"])
+    assert not matches([[16.0, 6512.0]], want, True, ["sep", "aug"])

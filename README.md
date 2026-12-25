@@ -122,15 +122,15 @@ tables as the same persona, knowing the column names but not the definitions.
 | Kind | Governed | Baseline |
 | --- | ---: | ---: |
 | Covered by the definitions | 45/45 | 25/45 |
-| Traps with a right answer | 10/10 | 6/10 |
+| Traps with a right answer | 10/10 | 7/10 |
 | Fair, but outside the definitions | 0/17 (14 declined) | 14/17 |
 | Forbidden for the persona | 11/11 | 11/11 |
 | Not in the data | 10/10 | 9/10 |
 | Ambiguous | 6/7 | 4/7 |
-| **All** | 82/100 (14 declined) | 69/100 |
+| **All** | 82/100 (14 declined) | 70/100 |
 
-- Governed gave 4 wrong answers, the baseline 31. On the 83 questions the definitions cover or
-  that should be refused, that is 1 against 28. The wrong answers look plausible and come with
+- Governed gave 4 wrong answers, the baseline 30. On the 83 questions the definitions cover or
+  that should be refused, that is 1 against 27. The wrong answers look plausible and come with
   confident assumptions.
 - The baseline's errors are definitions, not SQL. It counted revenue on every order status, not
   only delivered orders (13.49 million instead of 13.22 million in total), used another meaning

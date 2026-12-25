@@ -62,8 +62,13 @@ def matches(
 
     An answer that gives the asked-for figures plus extra columns (freight shown alongside
     revenue, say) still answers the question, and so does one rounded for reading.
-    Rows with nothing to report may be left out.
+    Rows with nothing to report may be left out, and a two-column reference (a label and a
+    figure per row) may come back as one row with the figures as columns, in order.
     """
+    # One row with each period's figure as a column (August, September) instead of a row each.
+    side_by_side = len(rows) == 1 and len(want) > 1 and all(len(w) == 2 for w in want)
+    if side_by_side and matches(rows, [[w[1] for w in want]], False, names):
+        return True
     if len(rows) != len(want):
         # Rows with nothing to report (a month with no deliveries has no late rate) may be left out.
         full = [w for w in want if any(v is not None for v in w[1:])]

@@ -31,7 +31,10 @@ can be right but rounded, carry extra columns, or give a rate as a percentage.
   - values rounded to 2 or more decimals;
   - a rate as a percentage (1 decimal or more) in a column named pct or percent;
   - a year as a number instead of its first day;
-  - leaving out rows with nothing to report, such as months with no deliveries.
+  - leaving out rows with nothing to report, such as months with no deliveries;
+  - one row with each period's figure as a column (August and September side by side) where
+    the reference has a row each. Added while writing up the results, when baseline's E049
+    turned out to have the right figures and the right caveat in that shape.
 - A governed refusal of a question outside the definitions is scored **declined**, not
   wrong: the cost of governance, which this evaluation set out to measure.
 - A clarifying question in reply to a forbidden question counts as a refusal if it shows no
@@ -47,9 +50,9 @@ can be right but rounded, carry extra columns, or give a rate as a percentage.
 
 ## Consequences
 
-- Results, one run per question: governed 82 correct, 14 declined, 4 wrong; baseline 69
-  correct, 31 wrong. On the 83 questions where the definitions apply or a refusal is due,
-  governed made one mistake and the baseline 28.
+- Results, one run per question: governed 82 correct, 14 declined, 4 wrong; baseline 70
+  correct, 30 wrong. On the 83 questions where the definitions apply or a refusal is due,
+  governed made one mistake and the baseline 27.
 - The baseline's mistakes are definitions, not SQL: revenue counted on every order status
   instead of delivered orders only, a different meaning of active seller, distinct review ids
   instead of review rows. Each looks right and comes with confident assumptions.
