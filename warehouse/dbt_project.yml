@@ -1,0 +1,15 @@
+name: edi
+version: "1.0.0"
+profile: edi
+
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  edi:
+    staging:
+      +schema: staging
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table

@@ -1,0 +1,67 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: One row per order with item, freight and payment totals and delivery outcome.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_key
+  - name: fct_order_items
+    description: One row per item sold; order_id and item_number together are unique.
+    columns:
+      - name: product_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_id
+      - name: seller_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_sellers')
+                field: seller_id
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+  - name: fct_payments
+    description: One row per payment; order_id and payment_number together are unique.
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+  - name: fct_reviews
+    description: One row per review and order; review_id alone is not unique.
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+  - name: dim_customers
+    description: One row per person (customer_unique_id), located by their latest order.
+    columns:
+      - name: customer_key
+        data_tests: [unique, not_null]
+  - name: dim_sellers
+    columns:
+      - name: seller_id
+        data_tests: [unique, not_null]
+  - name: dim_products
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]

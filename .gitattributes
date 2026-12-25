@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# Source data: keep bytes exactly as Olist published them (review text has CRLF inside quotes).
+sample-data/olist/*.csv -text

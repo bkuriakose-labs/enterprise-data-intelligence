@@ -1,0 +1,13 @@
+# Local, throwaway credentials only. Point EDI_PG_* at another database to use it instead.
+edi:
+  target: local
+  outputs:
+    local:
+      type: postgres
+      host: "{{ env_var('EDI_PG_HOST', '127.0.0.1') }}"
+      port: "{{ env_var('EDI_PG_PORT', '5433') | as_number }}"
+      user: "{{ env_var('EDI_PG_USER', 'edi') }}"
+      password: "{{ env_var('EDI_PG_PASSWORD', 'edi-local-only') }}"
+      dbname: "{{ env_var('EDI_PG_DB', 'edi') }}"
+      schema: analytics
+      threads: 4
