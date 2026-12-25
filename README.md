@@ -6,8 +6,8 @@ checks behind it.
 
 > **Status: week 3 of 8.** Data loaded and modelled with dbt; agreed definitions compiled to
 > SQL; three personas whose access PostgreSQL enforces; safety checks on every query; all 100
-> evaluation questions asked through Claude, governed and baseline, and scored. Next: the trace
-> viewer and live demo.
+> evaluation questions asked through Claude, governed and baseline, and scored; a static trace
+> viewer for every answer. Next: the live demo.
 
 ## The problem
 
@@ -151,7 +151,7 @@ tables as the same persona, knowing the column names but not the definitions.
 | Permissions | PostgreSQL roles, column grants and row-level security ([ADR 0003](docs/architecture-decisions/0003-permissions-in-the-database.md)) |
 | Query checks | sqlglot and PostgreSQL's own privileges: one read-only statement, no risky functions, only tables and columns the persona may read, a cost limit, 1,000 rows at most ([ADR 0008](docs/architecture-decisions/0008-query-checks-and-baseline.md)) |
 | Language model | Claude Opus 5.5 through Claude Code, each answer recorded once and replayed ([ADR 0002](docs/architecture-decisions/0002-claude-through-claude-code-recorded.md)) |
-| Trace | Every question, attempt, check and answer stored for audit |
+| Trace | Every question, attempt, check and answer recorded; `python -m viewer.build` turns the recordings into a static site with one page per question, both modes side by side, next to the reference answer |
 
 Decisions are recorded in [docs/architecture-decisions](docs/architecture-decisions).
 
@@ -169,6 +169,7 @@ python -m security.apply           # persona logins; dbt grants them their table
 dbt build --project-dir warehouse --profiles-dir warehouse
 pytest -q                          # unit tests; EDI_STACK=1 adds the warehouse build on the sample
 python -m evaluation.score         # results from the recorded answers
+python -m viewer.build             # trace viewer in site/; open site/index.html
 python -m assistant.run --mode governed --ids E001   # ask Claude again (uses your Claude plan)
 ```
 
@@ -183,7 +184,8 @@ python -m assistant.run --mode governed --ids E001   # ask Claude again (uses yo
 - [x] Safety checks on every query before it runs
 - [x] Question loop with Claude; recorded answers
 - [x] Evaluation: governed system against the baseline
-- [ ] Trace viewer and live demo; demo video
+- [x] Trace viewer: a static page per question, built from the recordings
+- [ ] Live demo; demo video
 
 **v2 (weeks 6 to 8)**
 - [ ] Cost and latency per question; OpenTelemetry

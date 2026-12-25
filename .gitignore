@@ -9,3 +9,4 @@ build/
 target/
 dbt_packages/
 logs/
+site/
