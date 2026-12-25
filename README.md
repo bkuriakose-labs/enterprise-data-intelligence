@@ -6,7 +6,7 @@ checks behind it.
 
 > **Status: week 2 of 8.** Data loaded and modelled with dbt; agreed definitions compiled to
 > SQL; three personas whose access PostgreSQL enforces; 100 evaluation questions with checked
-> answers. Next: query checks and the question loop with Claude.
+> answers; safety checks on every query. Next: the question loop with Claude.
 
 ## The problem
 
@@ -20,7 +20,8 @@ each with a known correct result, goes through two systems:
 
 - **Governed:** the model sees agreed metric definitions, every query is checked before it runs,
   and the database enforces each user's permissions.
-- **Baseline:** the model sees only the raw tables.
+- **Baseline:** the model writes its own SQL against the same tables, as the same persona, with
+  only table and column names to go on.
 
 Both are scored on correct answers, wrong refusals, and answers that are confidently wrong. The
 set includes trap questions: things the data cannot answer (there is no cost data, so no profit),
@@ -117,7 +118,7 @@ otherwise. Some examples:
 | Warehouse | PostgreSQL, with dbt staging models and marts |
 | Definitions | 15 metrics with dimensions and joins in [semantic/model.yml](semantic/model.yml); the model picks them and a compiler writes the SQL ([ADR 0006](docs/architecture-decisions/0006-semantic-queries-compiled-to-sql.md)) |
 | Permissions | PostgreSQL roles, column grants and row-level security ([ADR 0003](docs/architecture-decisions/0003-permissions-in-the-database.md)) |
-| Query checks | sqlglot: read-only, allowed tables and columns only, row and cost limits |
+| Query checks | sqlglot and PostgreSQL's own privileges: one read-only statement, no risky functions, only tables and columns the persona may read, a cost limit, 1,000 rows at most ([ADR 0008](docs/architecture-decisions/0008-query-checks-and-baseline.md)) |
 | Language model | Claude Opus 5.5 through Claude Code, each answer recorded once and replayed ([ADR 0002](docs/architecture-decisions/0002-claude-through-claude-code-recorded.md)) |
 | Trace | Every question, attempt, check and answer stored for audit |
 
@@ -146,7 +147,8 @@ pytest -q                          # unit tests; EDI_STACK=1 adds the warehouse 
 - [x] Semantic layer: metrics, dimensions, joins, compiled to SQL
 - [x] Roles, column grants and row-level security
 - [x] Evaluation set of 100 questions with checked answers, including traps
-- [ ] Query checks and the question loop with Claude
+- [x] Safety checks on every query before it runs
+- [ ] Question loop with Claude; recorded answers
 - [ ] Evaluation: governed system against the raw-schema baseline
 - [ ] Trace viewer and live demo; demo video
 
